@@ -38,9 +38,16 @@ export default defineConfig({
 
       workbox: {
         globPatterns: [
-          '**/*.{js,css,html,svg,png,ico,woff2}'
-        ]
+          '**/*.{js,css,html,svg,png,ico,woff2,wasm}'
+        ],
+
+        // Allow the large FFmpeg WebAssembly file.
+        maximumFileSizeToCacheInBytes: 40 * 1024 * 1024,
+
+        // Keep previously cached application assets available
+        // while the updated service worker installs.
+        cleanupOutdatedCaches: true
       }
     })
-  ],
+  ]
 })
