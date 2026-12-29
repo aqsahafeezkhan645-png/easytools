@@ -277,6 +277,7 @@ export default function CVMaker() {
                   <button className={template === 'executive' ? 'selected' : ''} onClick={() => setTemplate('executive')}><span className="template-thumb executive-thumb"><i/><i/><b/><em/></span><strong>Executive</strong><small>Bold sidebar</small></button>
                   <button className={template === 'modern' ? 'selected' : ''} onClick={() => setTemplate('modern')}><span className="template-thumb modern-thumb"><i/><b/><i/><em/></span><strong>Modern</strong><small>Clean and airy</small></button>
                   <button className={template === 'classic' ? 'selected' : ''} onClick={() => setTemplate('classic')}><span className="template-thumb classic-thumb"><i/><i/><b/><em/></span><strong>Classic</strong><small>ATS-friendly</small></button>
+                  <button className={template === 'europass' ? 'selected' : ''} onClick={() => setTemplate('europass')}><span className="template-thumb europass-thumb"><i/><i/><b/><em/></span><strong>Europass</strong><small>Blue bordered CV</small></button>
                 </div></div>
                 <div><span className="cv-option-label">Accent color</span><div className="cv-color-options">{themes.map(theme => <button key={theme.value} className={accent === theme.value ? 'selected' : ''} style={{ '--swatch': theme.value }} onClick={() => setAccent(theme.value)} aria-label={theme.name} title={theme.name}/>)}</div></div>
               </div>
@@ -288,6 +289,30 @@ export default function CVMaker() {
           </section>
         ) : (
           <section ref={cvPaperRef} className={`cv-paper cv-template-${template}`} style={{ '--cv-accent': accent }}>
+            {template === 'europass' ? (
+              <div className="europass-document">
+                <div className="europass-top-rule" />
+                <header className="europass-header">
+                  <div className="europass-brand"><span className="europass-flag">✦</span><strong>europass</strong></div>
+                  <div className="europass-person">
+                    {photo ? <img src={photo} alt="Profile" className="europass-photo" /> : <div className="europass-photo europass-photo-empty">{(cv.name || 'YN').split(/\s+/).slice(0,2).map(s => s[0]?.toUpperCase()).join('')}</div>}
+                    <div><h1>{cv.name || 'Your Name'}</h1><p>{cv.title || 'Professional Title'}</p></div>
+                  </div>
+                  <div className="europass-contact">{[cv.email, cv.phone, cv.location, cv.website, cv.linkedin].filter(Boolean).map((v, i) => <span key={i}>{v}</span>)}</div>
+                </header>
+                <div className="europass-content">
+                  {cv.summary && <section><h2>ABOUT ME</h2><p>{cv.summary}</p></section>}
+                  {cv.experience.some(x => x.role || x.company || x.details) && <section><h2>WORK EXPERIENCE</h2>{cv.experience.filter(x => x.role || x.company || x.details).map(x => <article key={x.id}><div className="europass-entry-head"><strong>{x.role}</strong><span>{x.dates}</span></div><div className="europass-entry-sub">{[x.company, x.location].filter(Boolean).join(' · ')}</div>{x.details && <p className="europass-preserve">{x.details}</p>}</article>)}</section>}
+                  {cv.education.some(x => x.degree || x.school || x.details) && <section><h2>EDUCATION AND TRAINING</h2>{cv.education.filter(x => x.degree || x.school || x.details).map(x => <article key={x.id}><div className="europass-entry-head"><strong>{x.degree}</strong><span>{x.dates}</span></div><div className="europass-entry-sub">{[x.school, x.location].filter(Boolean).join(' · ')}</div>{x.details && <p>{x.details}</p>}</article>)}</section>}
+                  {skillList.length > 0 && <section><h2>SKILLS</h2><ul className="europass-skills">{skillList.map((s, i) => <li key={i}>{s}</li>)}</ul></section>}
+                  {cv.projects.some(x => x.name || x.details) && <section><h2>PROJECTS</h2>{cv.projects.filter(x => x.name || x.details).map(x => <article key={x.id}><div className="europass-entry-head"><strong>{x.name}</strong>{x.link && <span>{x.link}</span>}</div>{x.details && <p>{x.details}</p>}</article>)}</section>}
+                  {cv.certifications.trim() && <section><h2>CERTIFICATIONS</h2>{cv.certifications.split('\n').filter(Boolean).map((x, i) => <p key={i}>{x}</p>)}</section>}
+                  {cv.achievements.trim() && <section><h2>ADDITIONAL INFORMATION</h2>{cv.achievements.split('\n').filter(Boolean).map((x, i) => <p key={i}>{x}</p>)}</section>}
+                  {languages.length > 0 && <section><h2>LANGUAGES</h2><p>{languages.join(' · ')}</p></section>}
+                </div>
+                <div className="europass-bottom-rule" />
+              </div>
+            ) : <>
             {template === 'executive' && (
               <aside className="cv-paper-sidebar">
                 {photo ? <img className="cv-profile-photo" src={photo} alt="Profile" /> : <div className="cv-sidebar-initials">{(cv.name || 'YN').split(/\s+/).slice(0,2).map(s => s[0]?.toUpperCase()).join('')}</div>}
@@ -314,6 +339,7 @@ export default function CVMaker() {
               <button className="career-secondary" onClick={() => setPreview(false)}>Back to edit</button>
               <button className="career-primary" onClick={exportPDF} disabled={exporting}><Download size={16}/> {exporting ? 'Creating PDF…' : 'Export PDF'}</button>
             </div>
+            </>}
           </section>
         )}
         <p className="cv-privacy-note no-print"><ShieldCheck size={14}/> Your CV details stay on this device. They are not uploaded to a server.</p>

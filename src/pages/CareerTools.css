@@ -310,3 +310,47 @@
     print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
 }
+
+
+/* Europass-inspired CV template */
+.cv-template-europass { display: block; width: min(900px,100%); min-height: 900px; padding: 14px; border: 0; background: #fff; box-shadow: 0 14px 45px rgba(35,34,48,.12); }
+.europass-document { position: relative; min-height: 880px; padding: 18px 28px 28px; border: 1px solid #e7eaf0; background: #fff; color: #20242b; }
+.europass-top-rule { position: absolute; top: 0; left: 0; right: 0; height: 13px; background: #174b9b; }
+.europass-header { padding: 14px 0 17px; border-bottom: 1px solid #d9e0eb; }
+.europass-brand { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 20px; color: #31558b; font-size: 20px; }
+.europass-flag { display: grid; place-items: center; width: 32px; height: 24px; background: #174b9b; color: #f8d64e; font-size: 15px; }
+.europass-person { display: flex; align-items: center; gap: 16px; }
+.europass-photo { flex: 0 0 82px; width: 82px; height: 82px; border: 2px solid #d7e0ee; border-radius: 50%; object-fit: cover; }
+.europass-photo-empty { display: grid; place-items: center; background: #eef2f8; color: #174b9b; font-weight: 800; }
+.europass-person h1 { margin: 0; color: #222833; font-size: 25px; line-height: 1.2; overflow-wrap: anywhere; }
+.europass-person p { margin: 5px 0 0; color: #586579; font-size: 12px; }
+.europass-contact { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 13px 0 0; color: #39465a; font-size: 9px; overflow-wrap: anywhere; }
+.europass-content { padding: 18px 2px 25px; }
+.europass-content section { margin: 0 0 19px; break-inside: avoid; }
+.europass-content section h2 { margin: 0 0 9px; padding: 0 0 6px; border-bottom: 1.5px solid #244f91; color: #174b9b; font-size: 11px; letter-spacing: .6px; }
+.europass-content p { margin: 5px 0; color: #343a44; font-size: 10px; line-height: 1.55; white-space: pre-wrap; }
+.europass-content article { margin: 0 0 13px; break-inside: avoid; }
+.europass-entry-head { display: flex; justify-content: space-between; gap: 12px; color: #202733; font-size: 10px; }
+.europass-entry-head span { color: #657084; font-size: 9px; text-align: right; }
+.europass-entry-sub { margin-top: 3px; color: #475b79; font-size: 9px; font-weight: 650; }
+.europass-preserve { white-space: pre-wrap !important; }
+.europass-skills { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 22px; margin: 0; padding-left: 17px; color: #343a44; font-size: 10px; }
+.europass-bottom-rule { position: absolute; right: 0; bottom: 0; left: 0; height: 13px; background: #174b9b; }
+.europass-thumb:before { position: absolute; top: 0; left: 0; right: 0; height: 5px; background: #174b9b; content: ''; }
+.europass-thumb i:first-child { top: 14px; left: 7px; width: 30px; background: #174b9b; }
+.europass-thumb i:nth-child(2) { top: 21px; left: 7px; width: 24px; }
+.europass-thumb b { top: 31px; left: 7px; width: 34px; background: #174b9b; }
+.europass-thumb em { top: 39px; left: 7px; width: 27px; }
+@media(max-width:520px) {
+  .cv-template-europass { padding: 7px; }
+  .europass-document { padding: 15px 14px 24px; }
+  .europass-person h1 { font-size: 20px; }
+  .europass-photo { flex-basis: 65px; width: 65px; height: 65px; }
+  .europass-entry-head { flex-direction: column; gap: 3px; }
+  .europass-entry-head span { text-align: left; }
+  .europass-skills { grid-template-columns: 1fr; }
+}
+@media print {
+  .cv-template-europass { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .europass-top-rule,.europass-bottom-rule,.europass-flag { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
