@@ -1,0 +1,116 @@
+.pdf-merger-page {
+  min-height: 100vh;
+  background: #f5f4ef;
+  color: #292a25;
+  padding: 34px 22px 72px;
+}
+.pdf-merger-wrap { width: min(920px, 100%); margin: 0 auto; }
+.pdf-back-button {
+  display: inline-flex; align-items: center; gap: 9px; border: 0; background: transparent;
+  color: #66675f; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; padding: 8px 0;
+}
+.pdf-back-button:hover { color: #292a25; }
+.pdf-merger-heading { text-align: center; padding: 28px 0 30px; }
+.pdf-heading-icon {
+  width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center;
+  margin: 0 auto 17px; color: #66618c; background: #e9e6f2;
+}
+.pdf-eyebrow { color: #858176; font-size: 11px; letter-spacing: 2px; font-weight: 800; }
+.pdf-merger-heading h1 { font-size: clamp(30px, 5vw, 42px); letter-spacing: -1.5px; margin: 9px 0 8px; }
+.pdf-merger-heading p { color: #77776e; font-size: 15px; margin: 0; }
+.pdf-privacy-note {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 9px 13px;
+  border-radius: 999px; background: #e9eee6; color: #5d7359; font-size: 12px; font-weight: 600;
+}
+.pdf-workspace {
+  background: #fffefa; border: 1px solid #e8e6de; border-radius: 22px;
+  padding: clamp(18px, 4vw, 32px); box-shadow: 0 14px 40px rgba(44, 43, 34, .045);
+}
+.pdf-workspace-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; }
+.pdf-workspace-top h2 { margin: 0 0 6px; font-size: 19px; letter-spacing: -.4px; }
+.pdf-workspace-top p { margin: 0; color: #85847b; font-size: 13px; line-height: 1.5; }
+.pdf-clear-button {
+  border: 0; background: #f5f2ed; color: #77736b; border-radius: 10px; padding: 9px 12px;
+  display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+}
+.pdf-hidden-input { display: none; }
+.pdf-upload-zone {
+  width: 100%; min-height: 190px; border: 1.5px dashed #d6d1c5; border-radius: 17px; background: #faf9f5;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  color: #33342e; cursor: pointer; font: inherit; transition: border-color .2s, background .2s;
+}
+.pdf-upload-zone:hover { border-color: #a29bbf; background: #f8f6fb; }
+.pdf-upload-icon {
+  width: 45px; height: 45px; border-radius: 14px; background: #ebe8f4; color: #706a96;
+  display: grid; place-items: center; margin-bottom: 4px;
+}
+.pdf-upload-zone strong { font-size: 15px; }
+.pdf-upload-zone > span:not(.pdf-upload-icon):not(.pdf-browse-label) { color: #85847b; font-size: 12px; }
+.pdf-upload-zone small { color: #aaa69c; font-size: 11px; }
+.pdf-browse-label {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; border-radius: 9px;
+  background: #303129; color: white; padding: 8px 13px; font-size: 12px; font-weight: 650;
+}
+.pdf-alert { display: flex; align-items: center; gap: 9px; padding: 12px 14px; border-radius: 11px; margin-top: 16px; font-size: 13px; }
+.pdf-alert-error { background: #fff0ed; color: #a44837; }
+.pdf-alert-success { background: #edf4e9; color: #55744d; }
+.pdf-file-list { margin-top: 24px; }
+.pdf-list-heading { display: flex; justify-content: space-between; gap: 12px; color: #77766d; font-size: 12px; font-weight: 700; margin-bottom: 10px; }
+.pdf-file-row {
+  display: flex; align-items: center; gap: 13px; padding: 13px 12px; border: 1px solid #eeece5;
+  border-radius: 13px; margin-top: 8px; background: #fff;
+}
+.pdf-file-symbol { width: 40px; height: 42px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 10px; background: #f4eeee; color: #a36f70; }
+.pdf-file-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.pdf-file-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.pdf-file-info span { color: #8c8a81; font-size: 11px; }
+.pdf-file-actions { display: flex; gap: 5px; }
+.pdf-file-actions button {
+  width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px;
+  background: #f5f4ef; color: #77766d; cursor: pointer;
+}
+.pdf-file-actions button:hover:not(:disabled) { background: #eae8f2; color: #625d83; }
+.pdf-file-actions button:disabled { opacity: .35; cursor: not-allowed; }
+.pdf-file-actions .pdf-remove-button:hover:not(:disabled) { background: #fff0ed; color: #a44837; }
+.pdf-empty-state { min-height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: #9a988f; }
+.pdf-empty-state strong { color: #77766d; font-size: 13px; }
+.pdf-empty-state span { font-size: 11px; }
+.pdf-actions-footer {
+  border-top: 1px solid #eeece5; margin-top: 23px; padding-top: 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.pdf-footer-summary { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; }
+.pdf-footer-summary small { color: #929087; font-size: 11px; font-weight: 400; }
+.pdf-merge-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 11px;
+  padding: 13px 19px; background: #303129; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.pdf-merge-button:hover:not(:disabled) { background: #49483e; }
+.pdf-merge-button:disabled { opacity: .4; cursor: not-allowed; }
+.pdf-spinner { animation: pdf-spin 1s linear infinite; }
+@keyframes pdf-spin { to { transform: rotate(360deg); } }
+.pdf-download-panel {
+  display: flex; align-items: center; gap: 13px; margin-top: 18px; padding: 15px;
+  background: #eef4ea; border: 1px solid #dce8d6; border-radius: 13px;
+}
+.pdf-download-icon { color: #64805b; }
+.pdf-download-panel > div:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pdf-download-panel strong { color: #4f6848; font-size: 13px; }
+.pdf-download-panel span { color: #788873; font-size: 11px; }
+.pdf-download-panel button {
+  display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 9px; padding: 10px 13px;
+  background: #607957; color: white; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.pdf-footnote { color: #96938a; text-align: center; font-size: 11px; line-height: 1.6; margin: 17px auto 0; max-width: 650px; }
+@media (max-width: 560px) {
+  .pdf-merger-page { padding: 22px 13px 48px; }
+  .pdf-workspace-top { flex-direction: column; }
+  .pdf-file-row { gap: 8px; padding: 10px 8px; }
+  .pdf-file-actions { gap: 3px; }
+  .pdf-file-actions button { width: 29px; height: 29px; }
+  .pdf-list-heading { flex-direction: column; gap: 4px; }
+  .pdf-actions-footer { align-items: stretch; flex-direction: column; }
+  .pdf-merge-button { width: 100%; }
+  .pdf-download-panel { flex-wrap: wrap; }
+  .pdf-download-panel button { margin-left: 34px; }
+}

@@ -1,0 +1,132 @@
+/* Word Counter — standalone styles, independent of CV Maker styles */
+.wc-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 28px 24px 64px;
+  color: #30312b;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(232, 226, 244, .72), transparent 42%),
+    #f5f4ef;
+  font-family: inherit;
+}
+.wc-page * { box-sizing: border-box; }
+.wc-wrap { width: min(1120px, 100%); margin: 0 auto; }
+.wc-back {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 0;
+  border: 0; background: transparent; color: #68675f; font: inherit;
+  font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.wc-back:hover { color: #292a25; }
+.wc-heading { text-align: center; padding: 35px 0 34px; }
+.wc-heading-icon {
+  display: grid; place-items: center; width: 54px; height: 54px;
+  margin: 0 auto 14px; border-radius: 17px; color: #766b9c; background: #ebe7f4;
+}
+.wc-eyebrow, .wc-section-label {
+  color: #9287b0; font-size: 10px; font-weight: 800; letter-spacing: 1.8px;
+}
+.wc-heading h1 {
+  margin: 10px 0 8px; color: #292a25; font-size: clamp(34px, 5vw, 50px);
+  font-weight: 600; letter-spacing: -2px; line-height: 1.08;
+}
+.wc-heading>p { margin: 0; color: #858278; font-size: 14px; line-height: 1.7; }
+.wc-private {
+  display: inline-flex; align-items: center; gap: 7px; margin-top: 15px;
+  padding: 7px 11px; border: 1px solid #e6e2dc; border-radius: 99px;
+  background: rgba(255,255,255,.65); color: #77766d; font-size: 11px;
+}
+.wc-workspace {
+  display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, .9fr);
+  gap: 18px; align-items: stretch;
+}
+.wc-editor-column, .wc-stats-column {
+  min-width: 0; padding: 25px; border: 1px solid #e8e6de;
+  border-radius: 19px; background: #fffefa;
+  box-shadow: 0 8px 28px rgba(45, 43, 34, .035);
+}
+.wc-panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; margin-bottom: 18px; }
+.wc-panel-heading h2, .wc-stats-heading h2 {
+  margin: 6px 0 5px; color: #34342e; font-size: 21px; font-weight: 650; letter-spacing: -.6px;
+}
+.wc-panel-heading p, .wc-stats-heading p { margin: 0; color: #89867d; font-size: 12px; line-height: 1.6; }
+.wc-clear {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  padding: 8px 10px; border: 1px solid #e9e6df; border-radius: 9px;
+  background: #fff; color: #77746c; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer;
+}
+.wc-clear:disabled { opacity: .4; cursor: not-allowed; }
+.wc-textarea-wrap { overflow: hidden; border: 1px solid #e4e1d9; border-radius: 13px; background: #fff; }
+.wc-textarea {
+  display: block; width: 100%; min-height: 330px; padding: 18px;
+  resize: vertical; border: 0; outline: none; background: transparent;
+  color: #34342e; font: inherit; font-size: 14px; line-height: 1.8;
+}
+.wc-textarea::placeholder { color: #b0ada4; }
+.wc-textarea:focus { box-shadow: inset 0 0 0 1px #a49abd; }
+.wc-textarea-footer {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 14px; border-top: 1px solid #efede7; color: #969288; font-size: 10px;
+}
+.wc-textarea-footer span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.wc-editor-actions { display: flex; gap: 9px; margin-top: 14px; }
+.wc-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 0 15px; border-radius: 10px;
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: .15s ease;
+}
+.wc-button:disabled { opacity: .4; cursor: not-allowed; }
+.wc-button-dark { border: 1px solid #30312b; background: #30312b; color: #fff; }
+.wc-button-dark:hover:not(:disabled) { background: #45463e; }
+.wc-button-light { border: 1px solid #e3e0d8; background: #fff; color: #5f5e56; }
+.wc-button-light:hover:not(:disabled) { background: #f7f6f1; }
+.wc-stats-heading { margin-bottom: 17px; }
+.wc-primary-stat {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start;
+  min-height: 139px; margin-bottom: 11px; padding: 17px;
+  border-radius: 14px; background: #eeebf5;
+}
+.wc-stat-icon, .wc-reading-icon {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border-radius: 10px; background: rgba(255,255,255,.75); color: #766b9c;
+}
+.wc-primary-stat>span { margin-top: 10px; color: #716a87; font-size: 11px; font-weight: 650; }
+.wc-primary-stat>strong { margin-top: 1px; color: #343044; font-size: 34px; line-height: 1.1; letter-spacing: -1px; }
+.wc-primary-stat>small { position: absolute; right: 15px; bottom: 17px; color: #8e879f; font-size: 9px; }
+.wc-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.wc-stat-card {
+  display: flex; flex-direction: column; gap: 7px; min-height: 78px;
+  padding: 13px; border: 1px solid #eeece5; border-radius: 12px; background: #fff;
+}
+.wc-stat-card span { color: #89867d; font-size: 10px; }
+.wc-stat-card strong { color: #373830; font-size: 21px; font-weight: 700; letter-spacing: -.5px; overflow-wrap: anywhere; }
+.wc-reading-card {
+  display: flex; align-items: center; gap: 11px; margin-top: 11px;
+  padding: 13px; border: 1px solid #e8e5dc; border-radius: 12px; background: #faf9f5;
+}
+.wc-reading-icon { background: #e8f0e9; color: #587b63; }
+.wc-reading-card div:last-child { display: flex; flex-direction: column; gap: 3px; }
+.wc-reading-card span { color: #89867d; font-size: 10px; }
+.wc-reading-card strong { color: #34342e; font-size: 16px; }
+.wc-footer-note {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  margin-top: 18px; color: #89867d; font-size: 10px; text-align: center;
+}
+@media (max-width: 800px) {
+  .wc-workspace { grid-template-columns: 1fr; }
+  .wc-stats-column { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .wc-stats-heading { grid-column: 1/-1; margin-bottom: 0; }
+  .wc-primary-stat { margin: 0; }
+  .wc-stat-grid { grid-row: span 2; }
+  .wc-reading-card { margin: 0; }
+}
+@media (max-width: 540px) {
+  .wc-page { padding: 16px 14px 42px; }
+  .wc-heading { padding: 27px 0 24px; }
+  .wc-editor-column, .wc-stats-column { padding: 17px; border-radius: 15px; }
+  .wc-panel-heading { flex-direction: column; }
+  .wc-textarea { min-height: 260px; }
+  .wc-stats-column { display: block; }
+  .wc-primary-stat { margin-bottom: 10px; }
+  .wc-reading-card { margin-top: 10px; }
+  .wc-editor-actions { flex-wrap: wrap; }
+}
