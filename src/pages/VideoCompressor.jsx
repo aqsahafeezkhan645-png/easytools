@@ -1,7 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { FFmpeg } from '@ffmpeg/ffmpeg'
-import { toBlobURL } from '@ffmpeg/util'
 
 
 import {
@@ -41,6 +40,32 @@ function parseTime(value) {
   }
 
   return parts[0] * 3600 + parts[1] * 60 + parts[2]
+}
+
+// Validate the local assets without converting the large WASM file to a Blob.
+// The FFmpeg loader fetches the files itself after this lightweight check.
+async function checkLocalAsset(path) {
+  const assetURL = new URL(path, window.location.href).href
+  const response = await fetch(assetURL, { cache: 'no-store' })
+
+  if (!response.ok) {
+    throw new Error(`FFmpeg asset request failed (${response.status}): ${assetURL}`)
+  }
+
+  const contentType = response.headers.get('content-type') || ''
+  if (contentType.includes('text/html')) {
+    throw new Error(`Expected an FFmpeg file but received HTML: ${assetURL}`)
+  }
+
+  if (response.body) {
+    try {
+      await response.body.cancel()
+    } catch {
+      // The response may already have completed or been closed.
+    }
+  }
+
+  return assetURL
 }
 
 function VideoCompressor() {
@@ -93,22 +118,12 @@ function VideoCompressor() {
       })
 
       try {
-        // Fetch the files from Vite's public folder and turn them into
-        // blob URLs. This prevents Vite from treating ffmpeg-core.js
-        // as a source-module import.
-        const coreURL = await toBlobURL(
-          `${window.location.origin}${CORE_URL}`,
-          'text/javascript'
-        )
-        const wasmURL = await toBlobURL(
-          `${window.location.origin}${WASM_URL}`,
-          'application/wasm'
-        )
+        // FFmpeg 0.13 uses an ESM core. Pass same-origin file URLs
+        // directly so its worker can import the core module correctly.
+        const coreURL = await checkLocalAsset(CORE_URL)
+        const wasmURL = await checkLocalAsset(WASM_URL)
 
-        await ffmpeg.load({
-          coreURL,
-          wasmURL,
-        })
+        await ffmpeg.load({ coreURL, wasmURL })
 
         ffmpegRef.current = ffmpeg
         setEngineReady(true)

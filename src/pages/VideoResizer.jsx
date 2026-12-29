@@ -66,9 +66,14 @@ async function checkLocalAsset(path) {
     )
   }
 
-  const blob = await response.blob()
-  if (!blob.size) {
-    throw new Error(`The FFmpeg file is empty: ${assetURL}`)
+  // Do not read the whole 35 MB WASM file into memory just to test it.
+  // FFmpeg will fetch the same cached URL when it initializes.
+  if (response.body) {
+    try {
+      await response.body.cancel()
+    } catch {
+      // Ignore cancellation errors if the browser already closed the stream.
+    }
   }
 
   return assetURL

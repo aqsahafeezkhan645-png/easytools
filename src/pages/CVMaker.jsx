@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { jsPDF } from 'jspdf'
+import html2canvas from 'html2canvas'
 import {
   ArrowLeft, Download, Plus, Trash2, UserRound, BriefcaseBusiness,
   GraduationCap, Wrench, Award, Eye, EyeOff, Printer, ShieldCheck,
@@ -25,6 +27,9 @@ export default function CVMaker() {
   const [accent, setAccent] = useState('#7565a8')
   const [photo, setPhoto] = useState('')
   const [photoName, setPhotoName] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const [pendingExport, setPendingExport] = useState(false)
+  const cvPaperRef = useRef(null)
   const [cv, setCv] = useState({
     name: '', title: '', email: '', phone: '', location: '', website: '', linkedin: '',
     summary: '', skills: '', experience: [blankExperience()], education: [blankEducation()],
@@ -76,7 +81,73 @@ export default function CVMaker() {
     return Math.round(checks.filter(Boolean).length / checks.length * 100)
   }, [cv])
 
-  const printCV = () => window.print()
+  const exportPDF = () => {
+    if (exporting) return
+    setExporting(true)
+    setPendingExport(true)
+    if (!preview) setPreview(true)
+  }
+
+  useEffect(() => {
+    if (!pendingExport || !preview) return
+
+    let cancelled = false
+
+    const createPDF = async () => {
+      try {
+        // Wait for React to render the selected CV layout before capturing it.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        if (cancelled || !cvPaperRef.current) return
+
+        const element = cvPaperRef.current
+        const canvas = await html2canvas(element, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false,
+          width: element.scrollWidth,
+          height: element.scrollHeight,
+          windowWidth: Math.max(document.documentElement.clientWidth, element.scrollWidth),
+          ignoreElements: node => node.classList?.contains('cv-paper-footer'),
+        })
+
+        if (cancelled) return
+
+        const imageData = canvas.toDataURL('image/jpeg', 0.96)
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+        const pageWidth = 210
+        const pageHeight = 297
+        const imageHeight = (canvas.height * pageWidth) / canvas.width
+        const pageCount = Math.max(1, Math.ceil(imageHeight / pageHeight))
+
+        for (let page = 0; page < pageCount; page += 1) {
+          if (page > 0) pdf.addPage()
+          pdf.addImage(imageData, 'JPEG', 0, -(page * pageHeight), pageWidth, imageHeight, undefined, 'FAST')
+        }
+
+        const safeName = (cv.name || 'My_CV')
+          .trim()
+          .replace(/[^a-z0-9_-]+/gi, '_')
+          .replace(/^_+|_+$/g, '') || 'My_CV'
+
+        pdf.save(`${safeName}_CV.pdf`)
+      } catch (error) {
+        console.error('CV PDF export failed:', error)
+        alert('Could not create the PDF. Please try again, or use a smaller profile photo.')
+      } finally {
+        if (!cancelled) {
+          setPendingExport(false)
+          setExporting(false)
+        }
+      }
+    }
+
+    createPDF()
+
+    return () => {
+      cancelled = true
+    }
+  }, [pendingExport, preview, cv.name])
   const skillList = cv.skills.split(/[,;\n]/).map(s => s.trim()).filter(Boolean)
   const languages = cv.languages.split(/[,;\n]/).map(s => s.trim()).filter(Boolean)
 
@@ -103,7 +174,7 @@ export default function CVMaker() {
           <div className="cv-toolbar-actions">
             <button className={!preview ? 'career-primary' : 'career-secondary'} onClick={() => setPreview(false)}><EyeOff size={16}/> Edit</button>
             <button className={preview ? 'career-primary' : 'career-secondary'} onClick={() => setPreview(true)}><Eye size={16}/> Preview</button>
-            <button className="career-secondary" onClick={printCV}><Download size={16}/> Export PDF</button>
+            <button className="career-secondary" onClick={exportPDF} disabled={exporting}><Download size={16}/> {exporting ? 'Creating PDF…' : 'Export PDF'}</button>
           </div>
         </div>
 
@@ -216,7 +287,7 @@ export default function CVMaker() {
             </div>
           </section>
         ) : (
-          <section className={`cv-paper cv-template-${template}`} style={{ '--cv-accent': accent }}>
+          <section ref={cvPaperRef} className={`cv-paper cv-template-${template}`} style={{ '--cv-accent': accent }}>
             {template === 'executive' && (
               <aside className="cv-paper-sidebar">
                 {photo ? <img className="cv-profile-photo" src={photo} alt="Profile" /> : <div className="cv-sidebar-initials">{(cv.name || 'YN').split(/\s+/).slice(0,2).map(s => s[0]?.toUpperCase()).join('')}</div>}
@@ -241,7 +312,7 @@ export default function CVMaker() {
             </div>
             <div className="cv-paper-footer no-print">
               <button className="career-secondary" onClick={() => setPreview(false)}>Back to edit</button>
-              <button className="career-primary" onClick={printCV}><Printer size={16}/> Print / Save as PDF</button>
+              <button className="career-primary" onClick={exportPDF} disabled={exporting}><Download size={16}/> {exporting ? 'Creating PDF…' : 'Export PDF'}</button>
             </div>
           </section>
         )}
