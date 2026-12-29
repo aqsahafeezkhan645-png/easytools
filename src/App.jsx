@@ -1,35 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Search,
-  Image,
-  Images,
-  Video,
-  FileText,
-  Calculator,
-  QrCode,
-  BriefcaseBusiness,
-  Sparkles,
-  ArrowUpRight,
-  Menu,
-  X,
-  ShieldCheck,
-  Zap,
-  Globe2,
-  LockKeyhole,
-  Scan,
-  FileImage,
-  Type,
-  Percent,
-  CalendarDays,
-  KeyRound,
-  Heart,
-  Command,
-  ArrowRight,
-  Layers3,
-  WandSparkles,
-  Download,
-  Maximize2,
-  GraduationCap,
+  Search, Image, Images, Video, FileText, Calculator, QrCode,
+  BriefcaseBusiness, Sparkles, ArrowUpRight, Menu, X,
+  ShieldCheck, Zap, Globe2, LockKeyhole, Scan, FileImage,
+  Type, Percent, CalendarDays, KeyRound, Heart, Command,
+  ArrowRight, Layers3, WandSparkles, Download, Maximize2,
+  GraduationCap, MoreVertical, Shuffle, Compass, Clock3,
+  Keyboard, Info,
 } from 'lucide-react'
 
 import ImageCompressor from './pages/ImageCompressor'
@@ -81,7 +58,7 @@ const categories = [
     features: ['Percentage Calculator', 'Age Calculator', 'GPA Calculator'],
   },
   {
-    name: 'QR & Generators',
+    name: 'QR Generator',
     description: 'QR Code Generator · Password Generator · Password Notebook',
     icon: QrCode,
     count: '3 tools',
@@ -97,7 +74,6 @@ const categories = [
 ]
 
 const tools = [
-  // IMAGE TOOLS
   {
     id: 1,
     name: 'Image Compressor',
@@ -116,7 +92,6 @@ const tools = [
     tag: 'New',
     color: 'peach',
   },
-  // VIDEO TOOLS
   {
     id: 2,
     name: 'Video Compressor',
@@ -135,8 +110,6 @@ const tools = [
     tag: 'New',
     color: 'lavender',
   },
-
-  // PDF TOOLS
   {
     id: 5,
     name: 'PDF Merger',
@@ -182,13 +155,11 @@ const tools = [
     tag: 'New',
     color: 'lavender',
   },
-
-  // QR & GENERATORS
   {
     id: 8,
     name: 'QR Code Generator',
     description: 'Create QR codes for links and text.',
-    category: 'QR & Generators',
+    category: 'QR Generator',
     icon: QrCode,
     tag: 'New',
     color: 'lavender',
@@ -197,7 +168,7 @@ const tools = [
     id: 9,
     name: 'Password Generator',
     description: 'Generate strong and secure passwords.',
-    category: 'QR & Generators',
+    category: 'QR Generator',
     icon: KeyRound,
     tag: 'New',
     color: 'sage',
@@ -206,13 +177,11 @@ const tools = [
     id: 20,
     name: 'Password Notebook',
     description: 'Save, organize, search and manage passwords in your private encrypted notebook.',
-    category: 'QR & Generators',
+    category: 'QR Generator',
     icon: LockKeyhole,
     tag: 'New',
     color: 'peach',
   },
-
-  // CALCULATORS
   {
     id: 10,
     name: 'Percentage Calculator',
@@ -240,8 +209,6 @@ const tools = [
     tag: 'New',
     color: 'sage',
   },
-
-  // CAREER TOOLS
   {
     id: 12,
     name: 'Word Counter',
@@ -260,761 +227,396 @@ const tools = [
     tag: 'New',
     color: 'peach',
   },
-
 ]
 
 function App() {
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState('All Tools')
   const [menuOpen, setMenuOpen] = useState(false)
-  const [online, setOnline] = useState(navigator.onLine)
-  const [installPrompt, setInstallPrompt] = useState(null)
+  const [darkMode, setDarkMode] = useState(false)
   const [activeTool, setActiveTool] = useState(null)
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false)
+  const [notice, setNotice] = useState('')
 
-  useEffect(() => {
-    const handleOnline = () => setOnline(true)
-    const handleOffline = () => setOnline(false)
-
-    const handleInstallPrompt = (event) => {
-      event.preventDefault()
-      setInstallPrompt(event)
-    }
-
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
-    window.addEventListener('beforeinstallprompt', handleInstallPrompt)
-
-    return () => {
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
-      window.removeEventListener('beforeinstallprompt', handleInstallPrompt)
-    }
-  }, [])
-
-  const filteredTools = useMemo(() => {
-    return tools.filter((tool) => {
-      const matchesCategory =
-        activeCategory === 'All Tools' ||
-        tool.category === activeCategory
-
-      const matchesSearch =
-        tool.name.toLowerCase().includes(search.toLowerCase()) ||
-        tool.description.toLowerCase().includes(search.toLowerCase()) ||
-        tool.category.toLowerCase().includes(search.toLowerCase())
-
-      return matchesCategory && matchesSearch
-    })
-  }, [search, activeCategory])
+  const filteredTools = useMemo(() => tools.filter((tool) => {
+    const matchesCategory = activeCategory === 'All Tools' || tool.category === activeCategory
+    const query = search.trim().toLowerCase()
+    const matchesSearch = !query || [tool.name, tool.description, tool.category]
+      .some((value) => value.toLowerCase().includes(query))
+    return matchesCategory && matchesSearch
+  }), [search, activeCategory])
 
   const goToTools = () => {
     setActiveCategory('All Tools')
-    setSearch('')
-
-    document.getElementById('tools')?.scrollIntoView({
-      behavior: 'smooth',
-    })
+    document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' })
   }
 
   const chooseCategory = (category) => {
     setActiveCategory(category)
     setSearch('')
     setMenuOpen(false)
-
-    document.getElementById('tools')?.scrollIntoView({
-      behavior: 'smooth',
-    })
+    document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  const handleInstall = async () => {
-    if (!installPrompt) return
-
-    installPrompt.prompt()
-    await installPrompt.userChoice
-    setInstallPrompt(null)
+  const openRandomTool = () => {
+    const pick = tools[Math.floor(Math.random() * tools.length)]
+    setQuickMenuOpen(false)
+    openTool(pick)
   }
 
-  // These tools are functional for now
+  const showNotice = (message) => {
+    setNotice(message)
+    setQuickMenuOpen(false)
+    window.setTimeout(() => setNotice(''), 3200)
+  }
+
   const openTool = (tool) => {
-    if (
-      tool.name === 'Image Compressor' ||
-      tool.name === 'Video Compressor' ||
-      tool.name === 'Image Resizer' ||
-      tool.name === 'Video Resizer' ||
-      tool.name === 'PDF Merger' ||
-      tool.name === 'PDF Splitter' ||
-      tool.name === 'PDF to JPG' ||
-      tool.name === 'PDF Compressor' ||
-      tool.name === 'Images to PDF' ||
-      tool.name === 'Percentage Calculator' ||
-      tool.name === 'Age Calculator' ||
-      tool.name === 'GPA Calculator' ||
-      tool.name === 'QR Code Generator' ||
-      tool.name === 'Password Generator' ||
-      tool.name === 'Password Notebook' ||
-      tool.name === 'Word Counter' ||
-      tool.name === 'CV Maker'
-    ) {
+    if (!tool) return
+
+    const availableTools = [
+      'Image Compressor', 'Video Compressor', 'Image Resizer', 'Video Resizer',
+      'PDF Merger', 'PDF Splitter', 'PDF to JPG', 'PDF Compressor',
+      'Images to PDF', 'Percentage Calculator', 'Age Calculator',
+      'GPA Calculator', 'QR Code Generator', 'Password Generator',
+      'Password Notebook', 'Word Counter', 'CV Maker',
+    ]
+
+    if (availableTools.includes(tool.name)) {
       setActiveTool(tool.name)
       window.scrollTo({ top: 0, behavior: 'smooth' })
-      return
+    } else {
+      alert(`${tool.name} is coming soon!`)
     }
-
-    alert(`${tool.name} is coming soon! We are working on this tool.`)
   }
 
-  // Display selected working tools
-  if (activeTool === 'Image Compressor') {
-    return <ImageCompressor />
-  }
+  if (activeTool === 'Image Compressor') return <ImageCompressor />
+  if (activeTool === 'Video Compressor') return <VideoCompressor />
+  if (activeTool === 'Image Resizer') return <ImageResizer />
+  if (activeTool === 'Video Resizer') return <VideoResizer />
+  if (activeTool === 'PDF Merger') return <PDFMerger />
+  if (activeTool === 'PDF Splitter') return <PDFSplitter />
+  if (activeTool === 'PDF to JPG') return <PDFToJPG />
+  if (activeTool === 'PDF Compressor') return <PDFCompressor />
+  if (activeTool === 'Images to PDF') return <ImagesToPDF />
+  if (activeTool === 'Percentage Calculator') return <PercentageCalculator />
+  if (activeTool === 'Age Calculator') return <AgeCalculator />
+  if (activeTool === 'GPA Calculator') return <GPACalculator />
+  if (activeTool === 'QR Code Generator') return <QRCodeGenerator />
+  if (activeTool === 'Password Generator') return <PasswordGenerator initialTab="generate" standalone />
+  if (activeTool === 'Password Notebook') return <PasswordGenerator initialTab="notebook" standalone />
+  if (activeTool === 'Word Counter') return <WordCounter />
+  if (activeTool === 'CV Maker') return <CVMaker />
 
-  if (activeTool === 'Video Compressor') {
-    return <VideoCompressor />
-  }
-
-  if (activeTool === 'Image Resizer') {
-    return <ImageResizer />
-  }
-
-  if (activeTool === 'Video Resizer') {
-    return <VideoResizer />
-  }
-
-  if (activeTool === 'PDF Merger') {
-    return <PDFMerger />
-  }
-
-  if (activeTool === 'PDF Splitter') {
-    return <PDFSplitter />
-  }
-
-  if (activeTool === 'PDF to JPG') {
-    return <PDFToJPG />
-  }
-
-  if (activeTool === 'PDF Compressor') {
-    return <PDFCompressor />
-  }
-
-  if (activeTool === 'Images to PDF') {
-    return <ImagesToPDF />
-  }
-
-  if (activeTool === 'Percentage Calculator') {
-    return <PercentageCalculator />
-  }
-
-  if (activeTool === 'Age Calculator') {
-    return <AgeCalculator />
-  }
-
-  if (activeTool === 'GPA Calculator') {
-    return <GPACalculator />
-  }
-
-  if (activeTool === 'QR Code Generator') {
-    return <QRCodeGenerator />
-  }
-
-  if (activeTool === 'Password Generator') {
-    return <PasswordGenerator initialTab="generate" standalone />
-  }
-
-  if (activeTool === 'Password Notebook') {
-    return <PasswordGenerator initialTab="notebook" standalone />
-  }
-
-  if (activeTool === 'Word Counter') {
-    return <WordCounter />
-  }
-
-  if (activeTool === 'CV Maker') {
-    return <CVMaker />
-  }
+  const trendingNames = ['Image Compressor', 'Video Compressor', 'Images to PDF', 'CV Maker']
+  const trendingTools = trendingNames.map((name) => tools.find((tool) => tool.name === name)).filter(Boolean)
+  const quickCategoryIcons = [FileText, Image, Video, Calculator, QrCode, BriefcaseBusiness]
 
   return (
-    <div className="app-shell">
-
-      {/* Announcement bar */}
-      <div className="top-note">
-        <span className="top-note-dot"></span>
-        Free tools. No complicated setup. Just simple solutions.
-        <ArrowUpRight size={14} />
-      </div>
-
-      {/* Header */}
+    <div className={`app-shell ${darkMode ? 'dark-theme' : ''}`}>
       <header className="site-header">
         <div className="header-inner">
-
-          <a href="/" className="brand">
-            <div className="brand-mark">
-              <Command size={21} />
-            </div>
-
-            <span className="brand-name">
-              easy<span>tools</span>
+          <a href="#home" className="brand" aria-label="EasyTools home">
+            <span className="brand-mark"><Command size={21} /></span>
+            <span className="brand-copy">
+              <span className="brand-name">Easy<span>Tools</span></span>
+              <small>Everyday Digital Tools</small>
             </span>
           </a>
 
           <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`}>
-            <a href="#home" onClick={() => setMenuOpen(false)}>
-              Home
-            </a>
-
-            <a href="#categories" onClick={() => setMenuOpen(false)}>
-              Categories
-            </a>
-
-            <a href="#tools" onClick={() => setMenuOpen(false)}>
-              All Tools
-            </a>
-
-            <a href="#about" onClick={() => setMenuOpen(false)}>
-              About
-            </a>
+            <a className="nav-active" href="#home" onClick={() => setMenuOpen(false)}>Home</a>
+            <a href="#categories" onClick={() => setMenuOpen(false)}>Categories</a>
+            <a href="#tools" onClick={() => setMenuOpen(false)}>All Tools</a>
+            <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
           </nav>
 
           <div className="header-actions">
-
-            <div className="connection-status">
-              <span className={`status-dot ${online ? 'online' : 'offline'}`}></span>
-              {online ? 'Internet connected' : 'Offline mode'}
-            </div>
-
-            {installPrompt && (
-              <button className="install-btn" onClick={handleInstall}>
-                <Download size={15} />
-                Install App
-              </button>
-            )}
-
-            <button
-              className="menu-toggle"
-              onClick={() => setMenuOpen(!menuOpen)}
-              aria-label="Toggle navigation"
-            >
-              {menuOpen ? <X size={22} /> : <Menu size={22} />}
+            <button className="header-icon" aria-label="Go to search" onClick={() => {
+              document.getElementById('hero-search-input')?.focus()
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}><Search size={18} /></button>
+            <button className="header-icon" aria-label="Toggle dark mode" onClick={() => setDarkMode((value) => !value)}>
+              {darkMode ? <Sparkles size={18} /> : <span className="moon-icon">☾</span>}
             </button>
-
+            <button className="menu-toggle" onClick={() => setMenuOpen((value) => !value)} aria-label="Toggle navigation">
+              {menuOpen ? <X size={21} /> : <Menu size={21} />}
+            </button>
           </div>
         </div>
       </header>
 
       <main>
-
-        {/* Hero section */}
-        <section className="hero-section" id="home">
-          <div className="hero-inner">
-
-            <div className="hero-copy">
-
-              <div className="eyebrow">
-                <Sparkles size={15} />
-                YOUR EVERYDAY DIGITAL TOOLKIT
-              </div>
-
-              <h1>
-                Everyday problems.
-                <br />
-                <span>Easy solutions.</span>
-              </h1>
-
-              <p className="hero-description">
-                A collection of simple, free and useful tools designed
-                to make your everyday digital tasks easier.
-                No unnecessary complexity. Just get things done.
-              </p>
-
-              <div className="hero-search">
-                <Search size={20} />
-
-                <input
-                  type="text"
-                  placeholder="What do you need help with?"
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value)
-                    setActiveCategory('All Tools')
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') goToTools()
-                  }}
-                />
-
-                <button onClick={goToTools}>
-                  Find a tool
-                  <ArrowRight size={16} />
-                </button>
-              </div>
-
-              <div className="popular-searches">
-                <span>Popular:</span>
-
-                <button onClick={() => {
-                  setSearch('Image Compressor')
-                  setActiveCategory('All Tools')
-                  document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' })
-                }}>
-                  Image Compressor
-                </button>
-
-                <button onClick={() => {
-                  setSearch('Video Compressor')
-                  setActiveCategory('All Tools')
-                  document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' })
-                }}>
-                  Video Compressor
-                </button>
-
-                <button onClick={() => {
-                  setSearch('Images to PDF')
-                  setActiveCategory('All Tools')
-                  document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' })
-                }}>
-                  Images to PDF
-                </button>
-              </div>
-
-              <div className="hero-benefits">
-                <div>
-                  <ShieldCheck size={17} />
-                  Privacy focused
-                </div>
-
-                <div>
-                  <Zap size={17} />
-                  Fast & simple
-                </div>
-
-                <div>
-                  <Globe2 size={17} />
-                  Works offline*
-                </div>
-              </div>
-
-            </div>
-
-            {/* Hero illustration */}
-            <div className="hero-art">
-              <div className="art-glow"></div>
-
-              <div className="art-card art-card-back">
-                <div className="art-card-line"></div>
-                <div className="art-card-line short"></div>
-                <div className="art-card-square"></div>
-              </div>
-
-              <div className="art-card art-card-main">
-
-                <div className="art-card-top">
-                  <div className="art-icon">
-                    <Sparkles size={21} />
-                  </div>
-
-                  <span>YOUR TOOLKIT</span>
-                  <div className="art-menu">•••</div>
-                </div>
-
-                <div className="art-card-title">
-                  Make things
-                  <br />
-                  <span>easier.</span>
-                </div>
-
-                <div className="art-progress">
-                  <div className="art-progress-fill"></div>
-                </div>
-
-                <div className="art-card-footer">
-                  <span>Simple tools</span>
-                  <span>100% useful</span>
-                </div>
-
-              </div>
-
-              <div className="floating-icon floating-icon-one">
-                <Image size={22} />
-              </div>
-
-              <div className="floating-icon floating-icon-two">
-                <FileText size={22} />
-              </div>
-
-              <div className="floating-icon floating-icon-three">
-                <Calculator size={22} />
-              </div>
-
-              <div className="floating-label">
-                <span className="floating-label-dot"></span>
-                Ready when you are
-              </div>
-
-            </div>
-          </div>
-
-          <div className="hero-bottom-line">
-            <span>TOOLS FOR EVERYDAY LIFE</span>
-            <span>BUILT TO KEEP THINGS SIMPLE</span>
-          </div>
-        </section>
-
-        {/* Benefits section */}
-        <section className="benefit-strip">
-          <div className="benefit-item">
-            <div className="benefit-icon">
-              <LockKeyhole size={20} />
-            </div>
-
-            <div>
-              <strong>Privacy first</strong>
-              <span>Your files stay on your device when tools support local processing.</span>
-            </div>
-          </div>
-
-          <div className="benefit-item">
-            <div className="benefit-icon">
-              <Zap size={20} />
-            </div>
-
-            <div>
-              <strong>Simple & fast</strong>
-              <span>Clean tools without unnecessary steps.</span>
-            </div>
-          </div>
-
-          <div className="benefit-item">
-            <div className="benefit-icon">
-              <Globe2 size={20} />
-            </div>
-
-            <div>
-              <strong>Offline friendly</strong>
-              <span>Designed to support offline access after setup.</span>
-            </div>
-          </div>
-        </section>
-
-        {/* Categories section */}
-        <section className="categories-section" id="categories">
-          <div className="section-wrap">
-
-            <div className="section-heading">
-              <div>
-                <span className="section-kicker">EXPLORE BY CATEGORY</span>
-                <h2>Find what you need.</h2>
-                <p>
-                  Everything organized into simple categories.
-                </p>
-              </div>
-
+        <section className="category-shortcuts" id="categories" aria-label="Browse categories">
+          {categories.map((category, index) => {
+            const Icon = quickCategoryIcons[index]
+            return (
               <button
-                className="text-link"
-                onClick={goToTools}
+                key={category.name}
+                className={`shortcut-card shortcut-${index + 1}`}
+                onClick={() => chooseCategory(category.name)}
               >
-                View all tools
-                <ArrowUpRight size={17} />
+                <Icon size={29} strokeWidth={1.8} />
+                <strong>{category.name}</strong>
               </button>
+            )
+          })}
+        </section>
+
+        <section className="hero-section" id="home">
+          <div className="hero-copy">
+            <span className="eyebrow"><Sparkles size={15} /> YOUR EVERYDAY DIGITAL TOOLKIT</span>
+            <h1>Everyday Problems.<br /><span>Simple Solutions.</span></h1>
+            <p className="hero-description">Free, fast and easy-to-use online tools for your everyday digital tasks.</p>
+
+            <form className="hero-search" onSubmit={(event) => {
+              event.preventDefault()
+              goToTools()
+            }}>
+              <Search size={21} />
+              <input
+                id="hero-search-input"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setActiveCategory('All Tools')
+                }}
+                placeholder="Search for a tool... (e.g. compress image, make CV, merge PDF)"
+              />
+              <button type="submit">Search <ArrowRight size={17} /></button>
+            </form>
+
+            <div className="hero-benefits">
+              <span><ShieldCheck size={16} /> Privacy focused</span>
+              <span><Zap size={16} /> Fast & simple</span>
+              <span><Globe2 size={16} /> Works Online</span>
             </div>
+          </div>
 
-            <div className="category-grid">
-              {categories.map((category) => {
-                const Icon = category.icon
+          <div className="hero-decoration">
+            <div className="hero-orbit"></div>
 
-                return (
+            <div className="hero-tool-panel">
+              <div className="panel-top">
+                <span></span><span></span><span></span><b>EasyTools</b>
+
+                <div className="panel-menu-wrap">
                   <button
-                    className="category-card"
-                    key={category.name}
-                    onClick={() => chooseCategory(category.name)}
+                    className="panel-more"
+                    aria-label="Open EasyTools quick menu"
+                    aria-expanded={quickMenuOpen}
+                    onClick={() => setQuickMenuOpen((open) => !open)}
                   >
-                    <div className="category-card-content">
-                      <div className="category-icon">
-                        <Icon size={23} />
-                      </div>
-
-                      <span className="category-arrow">
-                        <ArrowUpRight size={17} />
-                      </span>
-                    </div>
-
-                    <h3>{category.name}</h3>
-
-                    <p>{category.description}</p>
-
-                    <span className="category-feature-label">AVAILABLE TOOLS</span>
-                    <ul className="category-features">
-                      {category.features.map((feature) => (
-                        <li key={feature}>{feature}</li>
-                      ))}
-                    </ul>
-
-                    <span className="category-count">
-                      {category.count}
-                    </span>
+                    <MoreVertical size={19} />
                   </button>
-                )
-              })}
+
+                  {quickMenuOpen && (
+                    <div className="quick-menu">
+                      <div className="quick-menu-heading">Quick actions</div>
+                      <button onClick={openRandomTool}>
+                        <Shuffle size={16} /> Surprise me
+                        <span>Try a random tool</span>
+                      </button>
+                      <button onClick={() => {
+                        setQuickMenuOpen(false)
+                        goToTools()
+                      }}>
+                        <Compass size={16} /> Explore all tools
+                        <span>Browse the full collection</span>
+                      </button>
+                      <button onClick={() => {
+                        setQuickMenuOpen(false)
+                        chooseCategory('PDF Tools')
+                      }}>
+                        <Clock3 size={16} /> Quick PDF desk
+                        <span>Open PDF utilities</span>
+                      </button>
+                      <button onClick={() => showNotice('EasyTools keeps the experience simple: choose a tool, add your file or details, then download your result.')}>
+                        <Info size={16} /> How it works
+                        <span>A 10-second guide</span>
+                      </button>
+                      <button onClick={() => showNotice('Tip: use the search bar to find a tool by name or task. You can also choose a category shortcut.')}>
+                        <Keyboard size={16} /> Quick tip
+                        <span>Find tools faster</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="panel-title">Make things<br /><em>easier.</em></div>
+              <div className="panel-progress"><i /></div>
+              <div className="panel-caption">Pick a shortcut to get started</div>
+
+              <div className="panel-apps">
+                <button className="app-pdf" onClick={() => chooseCategory('PDF Tools')} aria-label="Open PDF tools">
+                  <FileText size={23} /><small>PDF</small>
+                </button>
+                <button className="app-image" onClick={() => chooseCategory('Image Tools')} aria-label="Open image tools">
+                  <Image size={23} /><small>Images</small>
+                </button>
+                <button className="app-video" onClick={() => chooseCategory('Video Tools')} aria-label="Open video tools">
+                  <Video size={23} /><small>Video</small>
+                </button>
+                <button className="app-calc" onClick={() => chooseCategory('Calculators')} aria-label="Open calculators">
+                  <Calculator size={23} /><small>Calc</small>
+                </button>
+                <button className="app-qr" onClick={() => chooseCategory('QR Generator')} aria-label="Open QR and generators">
+                  <QrCode size={23} /><small>QR & more</small>
+                </button>
+                <button className="app-career" onClick={() => chooseCategory('Career Tools')} aria-label="Open career tools">
+                  <BriefcaseBusiness size={23} /><small>Career</small>
+                </button>
+              </div>
             </div>
+
+            <span className="deco-spark deco-one">✦</span>
+            <span className="deco-spark deco-two">✧</span>
           </div>
         </section>
 
-        {/* Tools section */}
-        <section className="tools-section" id="tools">
-          <div className="section-wrap">
+        <section className="trending-section" aria-labelledby="trending-title">
+          <div className="section-heading trending-heading">
+            <div><h2 id="trending-title">Trending Tools</h2></div>
+            <button className="outline-link" onClick={goToTools}>Explore all <ArrowRight size={18} /></button>
+          </div>
 
-            <div className="section-heading">
-              <div>
-                <span className="section-kicker">THE TOOL COLLECTION</span>
-                <h2>Useful tools. Zero fuss.</h2>
-                <p>
-                  Choose a tool and get straight to work.
-                </p>
-              </div>
-            </div>
-
-            <div className="tools-controls">
-
-              <div className="tool-filters">
-                {['All Tools', ...categories.map((category) => category.name)].map(
-                  (category) => (
-                    <button
-                      key={category}
-                      className={
-                        activeCategory === category ? 'filter-active' : ''
-                      }
-                      onClick={() => {
-                        setActiveCategory(category)
-                        setSearch('')
-                      }}
-                    >
-                      {category}
-                    </button>
-                  )
-                )}
-              </div>
-
-              <div className="tools-search">
-                <Search size={17} />
-
-                <input
-                  type="text"
-                  placeholder="Search tools..."
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value)
-                    setActiveCategory('All Tools')
-                  }}
-                />
-
-                {search && (
-                  <button
-                    onClick={() => setSearch('')}
-                    aria-label="Clear search"
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-
-            </div>
-
-            <div className="tool-grid">
-              {filteredTools.map((tool) => {
-                const Icon = tool.icon
-
-                const isAvailable = [
-                  'Image Compressor',
-                  'Video Compressor',
-                  'Image Resizer',
-                  'Video Resizer',
-                  'PDF Merger',
-                  'PDF Splitter',
-                  'PDF to JPG',
-                  'PDF Compressor',
-                  'Images to PDF',
-                  'Percentage Calculator',
-                  'Age Calculator',
-                  'GPA Calculator',
-                  'QR Code Generator',
-                  'Password Generator',
-                                  'Password Notebook',
-                  'Word Counter',
-                  'CV Maker',
-                ].includes(tool.name)
-
-                return (
-                  <button
-                    className="tool-card"
-                    key={tool.id}
-                    onClick={() => openTool(tool)}
-                  >
-                    <div className="tool-card-top">
-
-                      <div className={`tool-icon ${tool.color}`}>
-                        <Icon size={23} />
-                      </div>
-
-                      <span className={`tool-tag ${isAvailable ? 'tag-popular' : ''}`}>
-                        {
-                          isAvailable
-                            ? (tool.name === 'Image Compressor' ? 'Popular' : 'New')
-                            : 'Coming soon'
-                        }
-                      </span>
-
-                    </div>
-
-                    <h3>{tool.name}</h3>
-
-                    <p>{tool.description}</p>
-
-                    <div className="tool-card-link">
-                      {isAvailable ? 'Open tool' : 'Coming soon'}
-                      <ArrowUpRight size={17} />
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-
-            {filteredTools.length === 0 && (
-              <div className="empty-state">
-                <Search size={30} />
-                <h3>No tools found</h3>
-                <p>Try another search or choose a different category.</p>
-
+          <div className="trending-grid">
+            {trendingTools.map((tool, index) => {
+              const Icon = tool.name === 'Images to PDF' ? Images : tool.icon
+              return (
                 <button
+                  key={tool.id}
+                  className={`trending-card ${index === 3 ? 'featured-card' : ''}`}
+                  onClick={() => openTool(tool)}
+                  title={`Open ${tool.name}`}
+                >
+                  <span className="trending-icon"><Icon size={31} strokeWidth={1.8} /></span>
+                  <h3>{tool.name}</h3>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="all-tools-section" id="tools">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">THE COMPLETE COLLECTION</span>
+              <h2>Explore All Tools</h2>
+              <p>Choose a category or search to find exactly what you need.</p>
+            </div>
+          </div>
+
+          <div className="tools-controls">
+            <div className="tool-filters">
+              {['All Tools', ...categories.map((category) => category.name)].map((category) => (
+                <button
+                  key={category}
+                  className={activeCategory === category ? 'filter-active' : ''}
                   onClick={() => {
+                    setActiveCategory(category)
                     setSearch('')
-                    setActiveCategory('All Tools')
                   }}
                 >
-                  Clear filters
+                  {category}
                 </button>
-              </div>
-            )}
+              ))}
+            </div>
 
-            <p className="tools-disclaimer">
-              More useful tools are being added to the collection.
-            </p>
-
+            <label className="tools-search">
+              <Search size={17} />
+              <input
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setActiveCategory('All Tools')
+                }}
+                placeholder="Search tools..."
+              />
+              {search && (
+                <button onClick={() => setSearch('')} aria-label="Clear search">
+                  <X size={16} />
+                </button>
+              )}
+            </label>
           </div>
+
+          <div className="tool-grid">
+            {filteredTools.map((tool) => {
+              const Icon = tool.icon
+              const isAvailable = true
+
+              return (
+                <button className="tool-card" key={tool.id} onClick={() => openTool(tool)}>
+                  <span className={`tool-icon ${tool.color}`}><Icon size={24} /></span>
+                  <span className="tool-tag">{tool.name === 'Image Compressor' ? 'Popular' : isAvailable ? 'Available' : 'Coming soon'}</span>
+                  <h3>{tool.name}</h3>
+                  <p>{tool.description}</p>
+                  <span className="tool-card-link">{isAvailable ? 'Open tool' : 'Coming soon'} <ArrowUpRight size={17} /></span>
+                </button>
+              )
+            })}
+          </div>
+
+          {filteredTools.length === 0 && (
+            <div className="empty-state">
+              <Search size={28} />
+              <h3>No tools found</h3>
+              <p>Try another search or category.</p>
+              <button onClick={() => {
+                setSearch('')
+                setActiveCategory('All Tools')
+              }}>Clear filters</button>
+            </div>
+          )}
         </section>
 
-        {/* About section */}
         <section className="about-section" id="about">
-          <div className="section-wrap">
+          <div className="about-panel">
+            <div>
+              <span className="section-kicker">A LITTLE ABOUT EASYTOOLS</span>
+              <h2>Useful digital tools,<br /><em>made simple.</em></h2>
+              <p>EasyTools brings everyday online utilities together in one clean, easy-to-use place. No complicated setup — just choose a tool and get things done.</p>
+              <button className="about-button" onClick={goToTools}>Explore all tools <ArrowRight size={17} /></button>
+            </div>
 
-            <div className="about-panel">
-
-              <div className="about-copy">
-                <span className="section-kicker">A LITTLE ABOUT US</span>
-
-                <h2>
-                  Technology should make life
-                  <span> easier, not harder.</span>
-                </h2>
-
-                <p>
-                  EasyTools brings everyday digital utilities together
-                  in one clean and simple place. Our goal is to make
-                  useful tools accessible, straightforward and easy to use.
-                </p>
-
-                <button
-                  className="about-button"
-                  onClick={goToTools}
-                >
-                  Explore all tools
-                  <ArrowRight size={17} />
-                </button>
-              </div>
-
-              <div className="about-art">
-                <div className="about-art-circle">
-                  <Sparkles size={40} />
-                </div>
-
-                <div className="about-art-label">
-                  <Heart size={15} />
-                  Made for everyday use
-                </div>
-              </div>
-
+            <div className="about-stats">
+              <strong>100%</strong><span>Free to use</span>
+              <strong>One place</strong><span>For everyday tasks</span>
             </div>
           </div>
         </section>
-
       </main>
 
-      {/* Footer */}
-      <footer className="site-footer">
-        <div className="section-wrap">
-
-          <div className="footer-main">
-
-            <div className="footer-brand">
-              <a href="/" className="brand">
-                <div className="brand-mark">
-                  <Command size={21} />
-                </div>
-
-                <span className="brand-name">
-                  easy<span>tools</span>
-                </span>
-              </a>
-
-              <p>
-                Everyday problems. Easy solutions.
-                Simple digital tools for everyone.
-              </p>
-            </div>
-
-            <div className="footer-links">
-              <h4>Explore</h4>
-              <a href="#home">Home</a>
-              <a href="#categories">Categories</a>
-              <a href="#tools">All Tools</a>
-              <a href="#about">About</a>
-            </div>
-
-            <div className="footer-links">
-              <h4>Popular tools</h4>
-
-              <button onClick={() => openTool(tools.find(t => t.name === 'Image Compressor'))}>
-                Image Compressor
-              </button>
-
-              <button onClick={() => openTool(tools.find(t => t.name === 'Video Compressor'))}>
-                Video Compressor
-              </button>
-
-              <button onClick={() => openTool(tools.find(t => t.name === 'Video Resizer'))}>
-                Video Resizer
-              </button>
-
-              <button onClick={() => openTool(tools.find(t => t.name === 'Images to PDF'))}>
-                Images to PDF
-              </button>
-
-              <button onClick={() => openTool(tools.find(t => t.name === 'GPA Calculator'))}>
-                GPA Calculator
-              </button>
-            </div>
-
-          </div>
-
-          <div className="footer-bottom">
-            <span>
-              © {new Date().getFullYear()} EasyTools. All rights reserved.
-            </span>
-
-            <span>
-              Made to make everyday tasks easier.
-            </span>
-          </div>
-
+      {notice && (
+        <div className="easytools-toast" role="status">
+          <Sparkles size={17} />
+          <span>{notice}</span>
+          <button onClick={() => setNotice('')} aria-label="Dismiss message"><X size={16} /></button>
         </div>
-      </footer>
+      )}
 
+      <footer className="site-footer">
+        <div className="footer-main">
+          <a href="#home" className="brand">
+            <span className="brand-mark"><Command size={21} /></span>
+            <span className="brand-copy">
+              <span className="brand-name">Easy<span>Tools</span></span>
+              <small>Everyday Digital Tools</small>
+            </span>
+          </a>
+
+          <nav className="footer-links">
+            <a href="#home">Home</a>
+            <a href="#categories">Categories</a>
+            <a href="#tools">All Tools</a>
+            <a href="#about">About</a>
+          </nav>
+
+          <p>Everyday problems. Simple solutions.</p>
+        </div>
+        <div className="footer-bottom">© {new Date().getFullYear()} EasyTools. All rights reserved.</div>
+      </footer>
     </div>
   )
 }

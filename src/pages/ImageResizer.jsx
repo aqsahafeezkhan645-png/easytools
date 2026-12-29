@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Upload,
@@ -28,16 +28,45 @@ const PRESETS = [
 ]
 
 const MAX_DIMENSION = 12000
+const MAX_FILE_SIZE = 50 * 1024 * 1024
+const MAX_FILES = 30
+
+function formatSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const image = new window.Image()
+
+    image.onload = () => {
+      URL.revokeObjectURL(url)
+      resolve(image)
+    }
+
+    image.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error(`Could not open ${file.name}.`))
+    }
+
+    image.src = url
+  })
+}
 
 function ImageResizer() {
   const fileInputRef = useRef(null)
+  const jobRef = useRef(0)
+  const imagesRef = useRef([])
+  const resizedRef = useRef([])
 
   const [images, setImages] = useState([])
   const [selectedId, setSelectedId] = useState(null)
 
   const [width, setWidth] = useState(1080)
   const [height, setHeight] = useState(1080)
-
   const [aspectLocked, setAspectLocked] = useState(true)
   const [originalRatio, setOriginalRatio] = useState(1)
 
@@ -51,169 +80,169 @@ function ImageResizer() {
 
   const selectedImage = images.find((image) => image.id === selectedId)
 
+  const updateImages = useCallback((next) => {
+    imagesRef.current = next
+    setImages(next)
+  }, [])
+
+  const updateResults = useCallback((next) => {
+    resizedRef.current = next
+    setResizedImages(next)
+  }, [])
+
+  const clearResults = useCallback(() => {
+    resizedRef.current.forEach((image) => URL.revokeObjectURL(image.url))
+    updateResults([])
+  }, [updateResults])
+
   useEffect(() => {
     return () => {
-      images.forEach((image) => {
-        URL.revokeObjectURL(image.preview)
-      })
-
-      resizedImages.forEach((image) => {
-        URL.revokeObjectURL(image.url)
-      })
+      jobRef.current += 1
+      imagesRef.current.forEach((image) => URL.revokeObjectURL(image.preview))
+      resizedRef.current.forEach((image) => URL.revokeObjectURL(image.url))
     }
   }, [])
 
+  const clearMessages = () => {
+    setError('')
+    setSuccess('')
+  }
+
+  const setDimensionsFromImage = async (imageItem) => {
+    try {
+      const loaded = await loadImage(imageItem.file)
+      setWidth(loaded.naturalWidth)
+      setHeight(loaded.naturalHeight)
+      setOriginalRatio(loaded.naturalWidth / loaded.naturalHeight)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   const handleFiles = (event) => {
     const files = Array.from(event.target.files || [])
+    event.target.value = ''
 
-    const validFiles = files.filter((file) =>
-      file.type.startsWith('image/')
+    if (!files.length) return
+
+    const validFiles = files.filter(
+      (file) =>
+        file.type.startsWith('image/') &&
+        file.size <= MAX_FILE_SIZE
     )
 
-    if (validFiles.length !== files.length) {
-      setError('Some files were skipped because they are not images.')
+    const rejected = files.length - validFiles.length
+    const availableSlots = Math.max(0, MAX_FILES - imagesRef.current.length)
+    const acceptedFiles = validFiles.slice(0, availableSlots)
+
+    if (rejected > 0) {
+      setError('Some files were skipped. Only supported images up to 50 MB are accepted.')
+    } else if (acceptedFiles.length < validFiles.length) {
+      setError(`You can upload a maximum of ${MAX_FILES} images at a time.`)
     } else {
       setError('')
     }
 
-    const newImages = validFiles.map((file) => ({
-      id: `${file.name}-${file.size}-${Math.random()}`,
+    if (!acceptedFiles.length) return
+
+    const newImages = acceptedFiles.map((file) => ({
+      id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`,
       file,
       name: file.name,
       preview: URL.createObjectURL(file),
     }))
 
-    setImages((previous) => {
-      const updated = [...previous, ...newImages]
+    const updated = [...imagesRef.current, ...newImages]
+    updateImages(updated)
 
-      if (!selectedId && newImages.length > 0) {
-        const firstFile = newImages[0]
-        const image = new window.Image()
-
-        image.onload = () => {
-          setWidth(image.naturalWidth)
-          setHeight(image.naturalHeight)
-          setOriginalRatio(image.naturalWidth / image.naturalHeight)
-          setSelectedId(firstFile.id)
-        }
-
-        image.src = firstFile.preview
-      }
-
-      return updated
-    })
-
-    setResizedImages([])
+    clearResults()
     setSuccess('')
-    event.target.value = ''
+
+    if (!selectedId) {
+      setSelectedId(newImages[0].id)
+      setDimensionsFromImage(newImages[0])
+    }
   }
 
-  const selectImage = (image) => {
+  const selectImage = async (image) => {
+    jobRef.current += 1
+    setLoading(false)
     setSelectedId(image.id)
-    setError('')
-    setSuccess('')
-    setResizedImages([])
-
-    const preview = new window.Image()
-
-    preview.onload = () => {
-      setWidth(preview.naturalWidth)
-      setHeight(preview.naturalHeight)
-      setOriginalRatio(preview.naturalWidth / preview.naturalHeight)
-    }
-
-    preview.src = image.preview
+    clearMessages()
+    clearResults()
+    await setDimensionsFromImage(image)
   }
 
   const removeImage = (id) => {
-    setImages((previous) => {
-      const removed = previous.find((image) => image.id === id)
+    const removed = imagesRef.current.find((image) => image.id === id)
+    const updated = imagesRef.current.filter((image) => image.id !== id)
 
-      if (removed) {
-        URL.revokeObjectURL(removed.preview)
+    if (removed) URL.revokeObjectURL(removed.preview)
+
+    updateImages(updated)
+    clearResults()
+    clearMessages()
+
+    if (id === selectedId) {
+      const next = updated[0]
+
+      if (next) {
+        setSelectedId(next.id)
+        setDimensionsFromImage(next)
+      } else {
+        setSelectedId(null)
+        setWidth(1080)
+        setHeight(1080)
+        setOriginalRatio(1)
       }
-
-      const updated = previous.filter((image) => image.id !== id)
-
-      if (id === selectedId) {
-        const next = updated[0]
-
-        if (next) {
-          setSelectedId(next.id)
-
-          const preview = new window.Image()
-
-          preview.onload = () => {
-            setWidth(preview.naturalWidth)
-            setHeight(preview.naturalHeight)
-            setOriginalRatio(
-              preview.naturalWidth / preview.naturalHeight
-            )
-          }
-
-          preview.src = next.preview
-        } else {
-          setSelectedId(null)
-        }
-      }
-
-      return updated
-    })
-
-    setResizedImages([])
-    setSuccess('')
+    }
   }
 
   const clearAll = () => {
-    images.forEach((image) => URL.revokeObjectURL(image.preview))
-    resizedImages.forEach((image) => URL.revokeObjectURL(image.url))
+    jobRef.current += 1
+    imagesRef.current.forEach((image) => URL.revokeObjectURL(image.preview))
+    clearResults()
 
-    setImages([])
+    updateImages([])
     setSelectedId(null)
-    setResizedImages([])
-    setError('')
-    setSuccess('')
+    setWidth(1080)
+    setHeight(1080)
+    setOriginalRatio(1)
+    setLoading(false)
+    clearMessages()
   }
 
   const updateWidth = (value) => {
-    const newWidth = Math.max(
-      1,
-      Math.min(MAX_DIMENSION, Number(value) || 1)
-    )
+    const parsed = Number(value)
+    if (!Number.isFinite(parsed) || parsed < 1) return
 
+    const newWidth = Math.min(MAX_DIMENSION, Math.round(parsed))
     setWidth(newWidth)
 
     if (aspectLocked) {
       setHeight(
-        Math.max(
-          1,
-          Math.min(MAX_DIMENSION, Math.round(newWidth / originalRatio))
-        )
+        Math.min(MAX_DIMENSION, Math.max(1, Math.round(newWidth / originalRatio)))
       )
     }
 
-    setResizedImages([])
+    clearResults()
     setSuccess('')
   }
 
   const updateHeight = (value) => {
-    const newHeight = Math.max(
-      1,
-      Math.min(MAX_DIMENSION, Number(value) || 1)
-    )
+    const parsed = Number(value)
+    if (!Number.isFinite(parsed) || parsed < 1) return
 
+    const newHeight = Math.min(MAX_DIMENSION, Math.round(parsed))
     setHeight(newHeight)
 
     if (aspectLocked) {
       setWidth(
-        Math.max(
-          1,
-          Math.min(MAX_DIMENSION, Math.round(newHeight * originalRatio))
-        )
+        Math.min(MAX_DIMENSION, Math.max(1, Math.round(newHeight * originalRatio)))
       )
     }
 
-    setResizedImages([])
+    clearResults()
     setSuccess('')
   }
 
@@ -221,31 +250,14 @@ function ImageResizer() {
     setWidth(preset.width)
     setHeight(preset.height)
     setAspectLocked(false)
-    setResizedImages([])
+    clearResults()
     setSuccess('')
   }
 
-  const loadImage = (file) => {
-    return new Promise((resolve, reject) => {
-      const image = new window.Image()
-      const url = URL.createObjectURL(file)
-
-      image.onload = () => {
-        URL.revokeObjectURL(url)
-        resolve(image)
-      }
-
-      image.onerror = () => {
-        URL.revokeObjectURL(url)
-        reject(new Error(`Could not open ${file.name}.`))
-      }
-
-      image.src = url
-    })
-  }
-
-  const resizeSingleImage = async (imageItem) => {
+  const resizeSingleImage = async (imageItem, jobId) => {
     const image = await loadImage(imageItem.file)
+
+    if (jobRef.current !== jobId) return null
 
     const canvas = document.createElement('canvas')
     canvas.width = width
@@ -257,7 +269,6 @@ function ImageResizer() {
       throw new Error('Your browser could not process this image.')
     }
 
-    // White background prevents transparent pixels becoming black in JPG.
     if (format === 'image/jpeg') {
       context.fillStyle = '#ffffff'
       context.fillRect(0, 0, width, height)
@@ -266,7 +277,7 @@ function ImageResizer() {
     context.imageSmoothingEnabled = true
     context.imageSmoothingQuality = 'high'
 
-    // Fit image into selected dimensions without stretching.
+    // Fit without stretching. Empty space is centered.
     const scale = Math.min(
       width / image.naturalWidth,
       height / image.naturalHeight
@@ -291,6 +302,8 @@ function ImageResizer() {
       )
     })
 
+    if (jobRef.current !== jobId) return null
+
     const extension =
       format === 'image/jpeg'
         ? 'jpg'
@@ -299,11 +312,12 @@ function ImageResizer() {
           : 'png'
 
     const originalName = imageItem.name.replace(/\.[^/.]+$/, '')
+    const url = URL.createObjectURL(blob)
 
     return {
       id: imageItem.id,
       name: `${originalName}-resized.${extension}`,
-      url: URL.createObjectURL(blob),
+      url,
       blob,
       size: blob.size,
     }
@@ -323,40 +337,43 @@ function ImageResizer() {
       width > MAX_DIMENSION ||
       height > MAX_DIMENSION
     ) {
-      setError('Please enter valid dimensions between 1 and 12000 pixels.')
+      setError('Please enter dimensions between 1 and 12000 pixels.')
       return
     }
 
+    const jobId = ++jobRef.current
     setLoading(true)
-    setError('')
-    setSuccess('')
+    clearMessages()
+    clearResults()
 
-    // Remove previous generated preview URLs.
-    resizedImages.forEach((image) => URL.revokeObjectURL(image.url))
-    setResizedImages([])
+    const results = []
 
     try {
-      const results = []
-
       for (const image of images) {
-        const result = await resizeSingleImage(image)
-        results.push(result)
+        if (jobRef.current !== jobId) break
+
+        const result = await resizeSingleImage(image, jobId)
+
+        if (result) results.push(result)
       }
 
-      setResizedImages(results)
-      setSuccess(
-        `Successfully resized ${results.length} image(s).`
-      )
+      if (jobRef.current !== jobId) {
+        results.forEach((image) => URL.revokeObjectURL(image.url))
+        return
+      }
+
+      updateResults(results)
+
+      if (results.length) {
+        setSuccess(`Successfully resized ${results.length} image(s).`)
+      }
     } catch (err) {
-      console.error('Image resize error:', err)
-
-      resizedImages.forEach((image) => URL.revokeObjectURL(image.url))
-
-      setError(
-        err.message || 'Something went wrong while resizing your images.'
-      )
+      results.forEach((image) => URL.revokeObjectURL(image.url))
+      setError(err.message || 'Something went wrong while resizing images.')
     } finally {
-      setLoading(false)
+      if (jobRef.current === jobId) {
+        setLoading(false)
+      }
     }
   }
 
@@ -371,16 +388,8 @@ function ImageResizer() {
 
   const downloadAll = () => {
     resizedImages.forEach((image, index) => {
-      setTimeout(() => downloadImage(image), index * 250)
+      setTimeout(() => downloadImage(image), index * 300)
     })
-  }
-
-  const formatSize = (bytes) => {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) {
-      return `${(bytes / 1024).toFixed(1)} KB`
-    }
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
   }
 
   const getFormatLabel = () => {
@@ -442,7 +451,7 @@ function ImageResizer() {
 
             <strong>Choose images</strong>
             <span>JPG, PNG, WebP and other browser-supported formats</span>
-            <small>You can select multiple images</small>
+            <small>Up to {MAX_FILES} images · Maximum 50 MB each</small>
           </button>
 
           <input
@@ -497,6 +506,7 @@ function ImageResizer() {
                         aria-label={`Remove ${image.name}`}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
                             event.stopPropagation()
                             removeImage(image.id)
                           }
@@ -519,7 +529,7 @@ function ImageResizer() {
                       <p>Set the output dimensions and format.</p>
                     </div>
 
-                    <Settings2 size={21} color="#8978a9" />
+                    <Settings2 size={21} color="#4B281A" />
                   </div>
 
                   <div className="resizer-workspace">
@@ -537,7 +547,9 @@ function ImageResizer() {
 
                       <div className="resizer-original-info">
                         <ImageIcon size={17} />
-                        <span>Original: {selectedImage.name}</span>
+                        <span>
+                          {selectedImage.name} · {formatSize(selectedImage.file.size)}
+                        </span>
                       </div>
 
                       <div className="resizer-dimensions">
@@ -549,9 +561,7 @@ function ImageResizer() {
                             min="1"
                             max={MAX_DIMENSION}
                             value={width}
-                            onChange={(event) =>
-                              updateWidth(event.target.value)
-                            }
+                            onChange={(event) => updateWidth(event.target.value)}
                           />
                         </div>
 
@@ -559,9 +569,10 @@ function ImageResizer() {
                           className={`resizer-lock ${
                             aspectLocked ? 'locked' : ''
                           }`}
-                          onClick={() => setAspectLocked(!aspectLocked)}
+                          onClick={() => setAspectLocked((value) => !value)}
                           type="button"
                           title="Toggle aspect ratio"
+                          aria-label="Toggle aspect ratio lock"
                         >
                           {aspectLocked ? (
                             <Lock size={18} />
@@ -578,9 +589,7 @@ function ImageResizer() {
                             min="1"
                             max={MAX_DIMENSION}
                             value={height}
-                            onChange={(event) =>
-                              updateHeight(event.target.value)
-                            }
+                            onChange={(event) => updateHeight(event.target.value)}
                           />
                         </div>
                       </div>
@@ -625,7 +634,7 @@ function ImageResizer() {
                       value={format}
                       onChange={(event) => {
                         setFormat(event.target.value)
-                        setResizedImages([])
+                        clearResults()
                         setSuccess('')
                       }}
                     >
@@ -637,10 +646,7 @@ function ImageResizer() {
                     {format !== 'image/png' && (
                       <div className="resizer-quality">
                         <div>
-                          <label htmlFor="resize-quality">
-                            Image quality
-                          </label>
-
+                          <label htmlFor="resize-quality">Image quality</label>
                           <strong>{quality}%</strong>
                         </div>
 
@@ -652,7 +658,7 @@ function ImageResizer() {
                           value={quality}
                           onChange={(event) => {
                             setQuality(Number(event.target.value))
-                            setResizedImages([])
+                            clearResults()
                             setSuccess('')
                           }}
                         />
@@ -672,10 +678,7 @@ function ImageResizer() {
                     >
                       {loading ? (
                         <>
-                          <LoaderCircle
-                            size={19}
-                            className="resizer-spinner"
-                          />
+                          <LoaderCircle size={19} className="resizer-spinner" />
                           Resizing images...
                         </>
                       ) : (
@@ -689,14 +692,14 @@ function ImageResizer() {
                   </div>
 
                   {error && (
-                    <div className="resizer-message error">
+                    <div className="resizer-message error" role="alert">
                       <AlertCircle size={19} />
                       {error}
                     </div>
                   )}
 
                   {success && (
-                    <div className="resizer-message success">
+                    <div className="resizer-message success" role="status">
                       <CheckCircle2 size={19} />
                       {success}
                     </div>
@@ -724,20 +727,12 @@ function ImageResizer() {
 
                       <div className="resizer-result-grid">
                         {resizedImages.map((image) => (
-                          <div
-                            className="resizer-result"
-                            key={image.id}
-                          >
+                          <div className="resizer-result" key={image.id}>
                             <img src={image.url} alt={image.name} />
 
-                            <strong title={image.name}>
-                              {image.name}
-                            </strong>
+                            <strong title={image.name}>{image.name}</strong>
 
-                            <span>
-                              {width} × {height} px
-                            </span>
-
+                            <span>{width} × {height} px</span>
                             <span>{formatSize(image.size)}</span>
 
                             <button

@@ -1,58 +1,530 @@
-s.pdf-compressor-page{min-height:100vh;background:#f5f4ef;color:#292a25;padding:34px 22px 72px}
-.pdf-compressor-wrap{width:min(850px,100%);margin:0 auto}
-.compress-back{display:inline-flex;align-items:center;gap:9px;padding:8px 0;border:0;background:transparent;color:#66675f;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.compress-heading{text-align:center;padding:28px 0 30px}
-.compress-heading-icon{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;margin:0 auto 17px;color:#706a96;background:#e9e6f2}
-.compress-heading>span{color:#858176;font-size:11px;letter-spacing:2px;font-weight:800}
-.compress-heading h1{font-size:clamp(30px,5vw,42px);letter-spacing:-1.5px;margin:9px 0 8px}
-.compress-heading p{color:#77776e;font-size:15px;margin:0}
-.compress-privacy{display:inline-flex;align-items:center;gap:8px;margin-top:18px;padding:9px 13px;border-radius:999px;background:#e9eee6;color:#5d7359;font-size:12px;font-weight:600}
-.compress-panel{background:#fffefa;border:1px solid #e8e6de;border-radius:22px;padding:clamp(18px,4vw,32px);box-shadow:0 14px 40px rgba(44,43,34,.045)}
-.compress-panel h2{margin:0 0 6px;font-size:19px}
-.compress-subtitle{margin:0 0 22px;color:#85847b;font-size:13px}
-.compress-hidden-input{display:none}
-.compress-upload{width:100%;min-height:175px;border:1.5px dashed #d6d1c5;border-radius:17px;background:#faf9f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#33342e;cursor:pointer;font:inherit}
-.compress-upload:hover{border-color:#a29bbf;background:#f8f6fb}
-.compress-upload>span{width:45px;height:45px;border-radius:14px;background:#ebe8f4;color:#706a96;display:grid;place-items:center}
-.compress-upload strong{font-size:15px}
-.compress-upload small{color:#929087;font-size:12px}
-.compress-file{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid #eeece5;border-radius:13px;background:#fff}
-.compress-file-icon{width:42px;height:44px;display:grid;place-items:center;flex:0 0 auto;border-radius:10px;background:#f4eeee;color:#a36f70}
-.compress-file-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
-.compress-file-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-.compress-file-info span{color:#8c8a81;font-size:11px}
-.compress-file>button{border:0;border-radius:8px;padding:8px 10px;background:#f5f4ef;color:#6d6b62;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
-.compress-file>button:disabled{opacity:.45;cursor:not-allowed}
-.compress-file .compress-remove{display:grid;place-items:center;padding:8px}
-.compress-settings{margin-top:25px}
-.compress-settings h3{margin:0 0 11px;font-size:14px}
-.compress-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.compress-preset{min-height:85px;text-align:left;padding:13px;border:1px solid #e8e6de;border-radius:12px;background:#fff;color:#37372f;cursor:pointer;display:flex;flex-direction:column;gap:7px}
-.compress-preset.active{border-color:#a29bbf;background:#f5f3fa;box-shadow:0 0 0 2px rgba(162,155,191,.12)}
-.compress-preset strong{font-size:13px}
-.compress-preset span{font-size:11px;line-height:1.4;color:#8b897f}
-.compress-preset:disabled{opacity:.6;cursor:not-allowed}
-.compress-alert{display:flex;align-items:center;gap:9px;padding:12px 14px;border-radius:11px;margin-top:16px;font-size:13px}
-.compress-alert.error{background:#fff0ed;color:#a44837}
-.compress-alert.success{background:#edf4e9;color:#55744d}
-.compress-progress{margin-top:20px}
-.compress-progress>div:first-child{display:flex;justify-content:space-between;color:#77766d;font-size:12px;margin-bottom:8px}
-.compress-progress-track{height:8px;background:#eeece5;border-radius:99px;overflow:hidden}
-.compress-progress-track span{display:block;height:100%;background:#77719c;border-radius:99px;transition:width .2s}
-.compress-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #eeece5;margin-top:24px;padding-top:20px;color:#85847b;font-size:12px}
-.compress-footer button,.compress-download{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:12px 17px;background:#303129;color:white;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.compress-footer button:disabled{opacity:.4;cursor:not-allowed}
-.compress-spin{animation:compress-spin 1s linear infinite}
-@keyframes compress-spin{to{transform:rotate(360deg)}}
-.compress-result{margin-top:18px;padding:16px;background:#eef4ea;border:1px solid #dce8d6;border-radius:13px}
-.compress-result-top{display:flex;align-items:center;gap:10px;color:#64805b}
-.compress-result-top>div{display:flex;flex-direction:column;gap:4px}
-.compress-result-top strong{font-size:13px;color:#4f6848}
-.compress-result-top span{font-size:11px;color:#788873}
-.compress-size-compare{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:17px 0}
-.compress-size-compare>div{display:flex;flex-direction:column;gap:5px}
-.compress-size-compare small{color:#788873;font-size:11px}
-.compress-size-compare strong{color:#4f6848;font-size:13px}
-.compress-download{background:#607957}
-.compress-warning{max-width:790px;margin:17px auto 0;color:#8d897f;font-size:11px;line-height:1.65;text-align:left}
-@media(max-width:600px){.pdf-compressor-page{padding:22px 13px 48px}.compress-presets{grid-template-columns:1fr}.compress-preset{min-height:unset}.compress-footer{align-items:stretch;flex-direction:column}.compress-footer button{width:100%}.compress-size-compare{grid-template-columns:1fr 1fr}.compress-file{gap:7px;padding:9px}}
+
+.pdf-compressor-page {
+  min-height: 100vh;
+  background: #f8f4ed;
+  color: #34251e;
+  padding: 34px 22px 72px;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.pdf-compressor-wrap {
+  width: min(850px, 100%);
+  margin: 0 auto;
+}
+
+.compress-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: #806c5d;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.compress-back:hover {
+  color: #4b281a;
+}
+
+.compress-heading {
+  text-align: center;
+  padding: 28px 0 30px;
+}
+
+.compress-heading-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 17px;
+  color: #4b281a;
+  background: #eadbc9;
+}
+
+.compress-heading > span {
+  color: #9b795e;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.compress-heading h1 {
+  font-size: clamp(30px, 5vw, 42px);
+  letter-spacing: -1.5px;
+  margin: 9px 0 8px;
+  color: #35251d;
+}
+
+.compress-heading p {
+  color: #89796c;
+  font-size: 15px;
+  margin: 0;
+  line-height: 1.7;
+}
+
+.compress-privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 9px 13px;
+  border-radius: 999px;
+  background: #edf1e8;
+  color: #65724f;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.compress-panel {
+  background: #fffdf9;
+  border: 1px solid #e9ded1;
+  border-radius: 22px;
+  padding: clamp(18px, 4vw, 32px);
+  box-shadow: 0 14px 40px rgba(75, 40, 26, .05);
+}
+
+.compress-panel h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  color: #3f2a20;
+}
+
+.compress-subtitle {
+  margin: 0 0 22px;
+  color: #998779;
+  font-size: 13px;
+}
+
+.compress-hidden-input {
+  display: none;
+}
+
+.compress-upload {
+  width: 100%;
+  min-height: 175px;
+  border: 1.5px dashed #cdb9a5;
+  border-radius: 17px;
+  background: #fbf7f1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #4b281a;
+  cursor: pointer;
+  font: inherit;
+  transition: .2s ease;
+}
+
+.compress-upload:hover:not(:disabled) {
+  border-color: #8b6245;
+  background: #f6eee4;
+}
+
+.compress-upload:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.compress-upload > span {
+  width: 45px;
+  height: 45px;
+  border-radius: 14px;
+  background: #eadbc9;
+  color: #4b281a;
+  display: grid;
+  place-items: center;
+}
+
+.compress-upload strong {
+  font-size: 15px;
+}
+
+.compress-upload small {
+  color: #998779;
+  font-size: 12px;
+}
+
+.compress-file {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px;
+  border: 1px solid #eee3d8;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.compress-file-icon {
+  width: 42px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: #f0e5d8;
+  color: #80553a;
+}
+
+.compress-file-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.compress-file-info strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #4b281a;
+}
+
+.compress-file-info span {
+  color: #998779;
+  font-size: 11px;
+}
+
+.compress-file > button {
+  border: 1px solid #eee3d8;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #f8f1e9;
+  color: #806c5d;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.compress-file > button:hover:not(:disabled) {
+  background: #eadbc9;
+  color: #4b281a;
+}
+
+.compress-file > button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.compress-file .compress-remove {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  background: #f8eae5;
+  color: #a65f4d;
+}
+
+.compress-status {
+  margin-top: 12px;
+  color: #806c5d;
+  font-size: 12px;
+}
+
+.compress-settings {
+  margin-top: 25px;
+}
+
+.compress-settings h3 {
+  margin: 0 0 11px;
+  font-size: 14px;
+  color: #3f2a20;
+}
+
+.compress-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.compress-preset {
+  min-height: 85px;
+  text-align: left;
+  padding: 13px;
+  border: 1px solid #e9ded1;
+  border-radius: 12px;
+  background: #fff;
+  color: #4b281a;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: .2s ease;
+}
+
+.compress-preset:hover:not(:disabled) {
+  border-color: #b99b80;
+  background: #fbf7f1;
+}
+
+.compress-preset.active {
+  border-color: #8b6245;
+  background: #f5ece2;
+  box-shadow: 0 0 0 2px rgba(139, 98, 69, .1);
+}
+
+.compress-preset strong {
+  font-size: 13px;
+}
+
+.compress-preset span {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #998779;
+}
+
+.compress-preset small {
+  color: #9b795e;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.compress-preset:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.compress-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  margin-top: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.compress-alert svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.compress-alert.error {
+  background: #faece8;
+  color: #a65f4d;
+}
+
+.compress-alert.success {
+  background: #edf4e9;
+  color: #54734d;
+}
+
+.compress-progress {
+  margin-top: 20px;
+}
+
+.compress-progress > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #806c5d;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.compress-progress > div:first-child strong {
+  color: #4b281a;
+}
+
+.compress-progress-track {
+  height: 8px;
+  background: #eee3d8;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.compress-progress-track span {
+  display: block;
+  height: 100%;
+  background: #8b6245;
+  border-radius: 99px;
+  transition: width .2s;
+}
+
+.compress-progress small {
+  display: block;
+  margin-top: 9px;
+  color: #998779;
+  font-size: 11px;
+}
+
+.compress-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid #eee3d8;
+  margin-top: 24px;
+  padding-top: 20px;
+  color: #806c5d;
+  font-size: 12px;
+}
+
+.compress-footer button,
+.compress-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 17px;
+  background: #4b281a;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.compress-footer button:hover:not(:disabled),
+.compress-download:hover {
+  background: #69432e;
+  transform: translateY(-1px);
+}
+
+.compress-footer button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.compress-spin {
+  animation: compress-spin 1s linear infinite;
+}
+
+@keyframes compress-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.compress-result {
+  margin-top: 18px;
+  padding: 16px;
+  background: #edf2e8;
+  border: 1px solid #dce6d4;
+  border-radius: 13px;
+}
+
+.compress-result-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #65724f;
+}
+
+.compress-result-top > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.compress-result-top strong {
+  font-size: 13px;
+  color: #52613e;
+}
+
+.compress-result-top span {
+  font-size: 11px;
+  color: #778166;
+}
+
+.compress-size-compare {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 17px 0;
+}
+
+.compress-size-compare > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.compress-size-compare small {
+  color: #778166;
+  font-size: 11px;
+}
+
+.compress-size-compare strong {
+  color: #52613e;
+  font-size: 13px;
+}
+
+.compress-result-percentage {
+  margin-bottom: 14px;
+  color: #52613e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.compress-download {
+  background: #4b281a;
+}
+
+.compress-warning {
+  max-width: 790px;
+  margin: 17px auto 0;
+  color: #89796c;
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: left;
+}
+
+.compress-warning strong {
+  color: #4b281a;
+}
+
+@media (max-width: 600px) {
+  .pdf-compressor-page {
+    padding: 22px 13px 48px;
+  }
+
+  .compress-presets {
+    grid-template-columns: 1fr;
+  }
+
+  .compress-preset {
+    min-height: unset;
+  }
+
+  .compress-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .compress-footer button {
+    width: 100%;
+  }
+
+  .compress-size-compare {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .compress-file {
+    gap: 7px;
+    padding: 9px;
+  }
+
+  .compress-file > button {
+    padding: 7px;
+  }
+
+  .compress-result {
+    padding: 13px;
+  }
+
+  .compress-download {
+    width: 100%;
+  }
+}

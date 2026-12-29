@@ -1,7 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { FFmpeg } from '@ffmpeg/ffmpeg'
-
+import { toBlobURL } from '@ffmpeg/util'
 
 import {
   ArrowLeft,
@@ -19,10 +19,38 @@ import {
 import './VideoCompressor.css'
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024
+
+// These files must exist inside public/ffmpeg/
 const CORE_URL = '/ffmpeg/ffmpeg-core.js'
 const WASM_URL = '/ffmpeg/ffmpeg-core.wasm'
 
-function formatSize(bytes) {
+const PROFILES = {
+  fast: {
+    label: 'Fast',
+    crf: '32',
+    maxWidth: 854,
+    audio: '96k',
+    preset: 'ultrafast',
+  },
+
+  balanced: {
+    label: 'Balanced',
+    crf: '28',
+    maxWidth: 1280,
+    audio: '112k',
+    preset: 'ultrafast',
+  },
+
+  small: {
+    label: 'Smaller size',
+    crf: '35',
+    maxWidth: 854,
+    audio: '80k',
+    preset: 'ultrafast',
+  },
+}
+
+function formatSize(bytes = 0) {
   if (bytes < 1024) return `${bytes} B`
 
   if (bytes < 1024 * 1024) {
@@ -32,47 +60,14 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
-function parseTime(value) {
-  const parts = value.split(':').map(Number)
-
-  if (parts.length !== 3 || parts.some(Number.isNaN)) {
-    return null
-  }
-
-  return parts[0] * 3600 + parts[1] * 60 + parts[2]
-}
-
-// Validate the local assets without converting the large WASM file to a Blob.
-// The FFmpeg loader fetches the files itself after this lightweight check.
-async function checkLocalAsset(path) {
-  const assetURL = new URL(path, window.location.href).href
-  const response = await fetch(assetURL, { cache: 'no-store' })
-
-  if (!response.ok) {
-    throw new Error(`FFmpeg asset request failed (${response.status}): ${assetURL}`)
-  }
-
-  const contentType = response.headers.get('content-type') || ''
-  if (contentType.includes('text/html')) {
-    throw new Error(`Expected an FFmpeg file but received HTML: ${assetURL}`)
-  }
-
-  if (response.body) {
-    try {
-      await response.body.cancel()
-    } catch {
-      // The response may already have completed or been closed.
-    }
-  }
-
-  return assetURL
-}
-
 function VideoCompressor() {
   const ffmpegRef = useRef(null)
   const loadPromiseRef = useRef(null)
   const inputRef = useRef(null)
-  const durationRef = useRef(0)
+
+  const videoUrlRef = useRef('')
+  const compressedUrlRef = useRef('')
+  const jobRef = useRef(0)
 
   const [videoFile, setVideoFile] = useState(null)
   const [videoUrl, setVideoUrl] = useState('')
@@ -88,17 +83,30 @@ function VideoCompressor() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
+  // Revoke object URLs when the component unmounts.
   useEffect(() => {
     return () => {
-      if (videoUrl) URL.revokeObjectURL(videoUrl)
-      if (compressedUrl) URL.revokeObjectURL(compressedUrl)
-    }
-  }, [videoUrl, compressedUrl])
+      jobRef.current += 1
 
-  // Load FFmpeg once and reuse it. Core files are served locally by Vite.
+      if (videoUrlRef.current) {
+        URL.revokeObjectURL(videoUrlRef.current)
+      }
+
+      if (compressedUrlRef.current) {
+        URL.revokeObjectURL(compressedUrlRef.current)
+      }
+    }
+  }, [])
+
+  // Load FFmpeg once and reuse it.
   const loadEngine = async () => {
-    if (ffmpegRef.current) return ffmpegRef.current
-    if (loadPromiseRef.current) return loadPromiseRef.current
+    if (ffmpegRef.current) {
+      return ffmpegRef.current
+    }
+
+    if (loadPromiseRef.current) {
+      return loadPromiseRef.current
+    }
 
     loadPromiseRef.current = (async () => {
       setStage('Loading compression engine...')
@@ -108,46 +116,69 @@ function VideoCompressor() {
 
       ffmpeg.on('progress', ({ progress }) => {
         if (Number.isFinite(progress)) {
-          // Reserve the final few percent for reading and creating the output.
-          setProgress(Math.min(95, Math.max(5, Math.round(5 + progress * 90))))
+          const percentage = Math.round(
+            5 + Math.min(1, Math.max(0, progress)) * 90
+          )
+
+          setProgress(Math.min(95, percentage))
         }
       })
 
       ffmpeg.on('log', ({ message }) => {
-        console.log('[FFmpeg]', message)
+        console.log('[Video Compressor]', message)
       })
 
       try {
-        // FFmpeg 0.13 uses an ESM core. Pass same-origin file URLs
-        // directly so its worker can import the core module correctly.
-        const coreURL = await checkLocalAsset(CORE_URL)
-        const wasmURL = await checkLocalAsset(WASM_URL)
+        const coreURL = await toBlobURL(
+          CORE_URL,
+          'text/javascript'
+        )
 
-        await ffmpeg.load({ coreURL, wasmURL })
+        const wasmURL = await toBlobURL(
+          WASM_URL,
+          'application/wasm'
+        )
+
+        await ffmpeg.load({
+          coreURL,
+          wasmURL,
+        })
 
         ffmpegRef.current = ffmpeg
         setEngineReady(true)
-        setProgress(5)
+
         return ffmpeg
-      } catch (loadError) {
+      } catch (err) {
         loadPromiseRef.current = null
+
         throw new Error(
-          `Could not load the local video engine. Check that ${CORE_URL} and ${WASM_URL} exist in your public/ffmpeg folder. ${loadError?.message || ''}`
+          `Could not load FFmpeg. Make sure ${CORE_URL} and ${WASM_URL} exist in your public/ffmpeg folder. ${err?.message || ''}`
         )
       }
     })()
 
     try {
       return await loadPromiseRef.current
-    } catch (error) {
+    } catch (err) {
       loadPromiseRef.current = null
-      throw error
+      throw err
     }
   }
 
-  // Select video.
+  // Remove previous compressed result safely.
+  const clearCompressedResult = () => {
+    if (compressedUrlRef.current) {
+      URL.revokeObjectURL(compressedUrlRef.current)
+      compressedUrlRef.current = ''
+    }
+
+    setCompressedUrl('')
+    setCompressedSize(0)
+  }
+
+  // Select a video.
   const handleFile = (file) => {
-    if (!file) return
+    if (!file || loading) return
 
     if (!file.type.startsWith('video/')) {
       setError('Please select a valid video file.')
@@ -155,109 +186,155 @@ function VideoCompressor() {
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      setError('The maximum supported video size is 100 MB. Please choose a smaller file.')
+      setError(
+        'Maximum video size is 100 MB. Please choose a smaller video.'
+      )
       return
     }
 
-    if (videoUrl) URL.revokeObjectURL(videoUrl)
-    if (compressedUrl) URL.revokeObjectURL(compressedUrl)
+    jobRef.current += 1
+
+    if (videoUrlRef.current) {
+      URL.revokeObjectURL(videoUrlRef.current)
+    }
+
+    clearCompressedResult()
+
+    const newUrl = URL.createObjectURL(file)
+
+    videoUrlRef.current = newUrl
 
     setVideoFile(file)
-    setVideoUrl(URL.createObjectURL(file))
+    setVideoUrl(newUrl)
 
-    setCompressedUrl('')
-    setCompressedSize(0)
     setProgress(0)
     setStage('')
     setError('')
     setMessage('')
-    durationRef.current = 0
 
     if (inputRef.current) {
       inputRef.current.value = ''
     }
   }
 
-  // Compression profiles.
-  const profiles = {
-    fast: {
-      crf: '32',
-      maxWidth: 854,
-      audio: '96k',
-    },
-
-    balanced: {
-      crf: '28',
-      maxWidth: 1280,
-      audio: '112k',
-    },
-
-    small: {
-      crf: '35',
-      maxWidth: 854,
-      audio: '80k',
-    },
-  }
-
+  // Compress video.
   const handleCompress = async () => {
     if (!videoFile || loading) return
+
+    const currentJob = ++jobRef.current
 
     setLoading(true)
     setError('')
     setMessage('')
     setProgress(0)
+    setCompressedSize(0)
 
-    let ffmpeg
+    clearCompressedResult()
 
-    const inputName = 'input-video'
-    const outputName = 'compressed-video.mp4'
+    let ffmpeg = null
+    let outputWritten = false
+
+    const inputName = 'easytools-input.mp4'
+    const outputName = 'easytools-compressed.mp4'
 
     try {
+      // Load FFmpeg only once.
       ffmpeg = await loadEngine()
 
-      setStage('Preparing video...')
-      setProgress(0)
+      if (currentJob !== jobRef.current) return
 
-      // Read the selected file into FFmpeg's virtual filesystem.
-      // A 100 MB input needs additional browser memory while encoding.
-      setStage('Reading video into memory...')
+      const selected = PROFILES[quality]
+
+      // Prepare the input file.
+      setStage('Preparing video...')
       setProgress(4)
-      const inputData = new Uint8Array(await videoFile.arrayBuffer())
+
+      const inputData = new Uint8Array(
+        await videoFile.arrayBuffer()
+      )
+
+      if (currentJob !== jobRef.current) return
+
+      setStage('Loading video into memory...')
+      setProgress(7)
+
+      // Remove any leftover virtual files.
+      try {
+        await ffmpeg.deleteFile(inputName)
+      } catch {}
+
+      try {
+        await ffmpeg.deleteFile(outputName)
+      } catch {}
+
+      // FFmpeg may transfer this buffer to its worker.
+      // Do not call inputData.fill() after this operation.
       await ffmpeg.writeFile(inputName, inputData)
 
-      const selected = profiles[quality]
+      if (currentJob !== jobRef.current) return
 
       setStage('Compressing video...')
-      setProgress(5)
+      setProgress(10)
 
-      // Limit output dimensions without enlarging smaller videos.
+      // Scale down large videos without enlarging small videos.
       const scaleFilter =
-        `scale=w='min(${selected.maxWidth},iw)':h=-2`
+        `scale=w='min(${selected.maxWidth},iw)':h=-2:flags=fast_bilinear`
 
       await ffmpeg.exec([
-        '-i', inputName,
+        '-i',
+        inputName,
 
-        '-vf', scaleFilter,
+        '-map',
+        '0:v:0',
 
-        '-c:v', 'libx264',
-        '-preset', 'ultrafast',
-        '-crf', selected.crf,
+        '-map',
+        '0:a?',
 
-        '-threads', '1',
+        '-vf',
+        scaleFilter,
 
-        '-c:a', 'aac',
-        '-b:a', selected.audio,
+        '-c:v',
+        'libx264',
 
-        '-movflags', '+faststart',
+        '-preset',
+        selected.preset,
+
+        '-crf',
+        selected.crf,
+
+        '-threads',
+        '1',
+
+        '-c:a',
+        'aac',
+
+        '-b:a',
+        selected.audio,
+
+        '-sn',
+        '-dn',
+
+        '-movflags',
+        '+faststart',
+
+        '-max_muxing_queue_size',
+        '1024',
+
         '-y',
-
         outputName,
       ])
 
-      setStage('Creating your download...')
-      setProgress(99)
+      outputWritten = true
+
+      if (currentJob !== jobRef.current) return
+
+      // Read the compressed output.
+      setStage('Preparing your download...')
+      setProgress(97)
 
       const data = await ffmpeg.readFile(outputName)
+
+      if (currentJob !== jobRef.current) return
 
       const blob = new Blob(
         [data],
@@ -265,6 +342,8 @@ function VideoCompressor() {
       )
 
       const resultUrl = URL.createObjectURL(blob)
+
+      compressedUrlRef.current = resultUrl
 
       setCompressedUrl(resultUrl)
       setCompressedSize(blob.size)
@@ -277,36 +356,45 @@ function VideoCompressor() {
         )
 
         setMessage(
-          `Compression completed! Your video is ${reduction}% smaller.`
+          `Done! Your video is ${reduction}% smaller.`
+        )
+      } else if (blob.size > videoFile.size) {
+        setMessage(
+          'Compression completed, but the new file is larger. Try the Smaller size option.'
         )
       } else {
-        setMessage(
-          'Compression completed, but the output is not smaller. Try another setting.'
-        )
+        setMessage('Video compression completed successfully.')
       }
 
     } catch (err) {
-      console.error('FFmpeg error:', err)
+      console.error('Video compression error:', err)
 
-      setError(
-        err?.message ||
-        'Compression failed. Check the browser console, confirm the local FFmpeg files are installed, or try a shorter/lower-resolution video. 100 MB files need substantial free RAM.'
-      )
+      if (currentJob === jobRef.current) {
+        setError(
+          err?.message ||
+          'Compression failed. Try another video or check your FFmpeg files.'
+        )
 
-      setStage('')
+        setStage('')
+      }
 
     } finally {
+      // Clean FFmpeg's virtual filesystem.
       if (ffmpeg) {
         try {
           await ffmpeg.deleteFile(inputName)
         } catch {}
 
-        try {
-          await ffmpeg.deleteFile(outputName)
-        } catch {}
+        if (outputWritten) {
+          try {
+            await ffmpeg.deleteFile(outputName)
+          } catch {}
+        }
       }
 
-      setLoading(false)
+      if (currentJob === jobRef.current) {
+        setLoading(false)
+      }
     }
   }
 
@@ -317,6 +405,7 @@ function VideoCompressor() {
     const link = document.createElement('a')
 
     link.href = compressedUrl
+
     link.download =
       `${videoFile.name.replace(/\.[^/.]+$/, '')}-compressed.mp4`
 
@@ -325,22 +414,27 @@ function VideoCompressor() {
     link.remove()
   }
 
-  // Reset compressor.
+  // Reset the compressor.
   const reset = () => {
     if (loading) return
 
-    if (videoUrl) URL.revokeObjectURL(videoUrl)
-    if (compressedUrl) URL.revokeObjectURL(compressedUrl)
+    jobRef.current += 1
+
+    if (videoUrlRef.current) {
+      URL.revokeObjectURL(videoUrlRef.current)
+      videoUrlRef.current = ''
+    }
+
+    clearCompressedResult()
 
     setVideoFile(null)
     setVideoUrl('')
-    setCompressedUrl('')
     setCompressedSize(0)
+
     setProgress(0)
     setStage('')
     setError('')
     setMessage('')
-    durationRef.current = 0
 
     if (inputRef.current) {
       inputRef.current.value = ''
@@ -362,6 +456,7 @@ function VideoCompressor() {
           <span className="vc-brand-icon">
             <Video size={21} />
           </span>
+
           EasyTools
         </a>
 
@@ -374,15 +469,17 @@ function VideoCompressor() {
       <main className="vc-main">
 
         <div className="vc-heading">
-          <span className="vc-eyebrow">VIDEO TOOLS</span>
+          <span className="vc-eyebrow">
+            VIDEO TOOLS
+          </span>
 
           <h1>
             Video <span>Compressor.</span>
           </h1>
 
           <p>
-            Compress your videos quickly while keeping
-            good visual quality.
+            Reduce video file size quickly while
+            keeping good visual quality.
           </p>
         </div>
 
@@ -391,6 +488,7 @@ function VideoCompressor() {
           {!videoFile ? (
 
             <button
+              type="button"
               className="vc-upload"
               onClick={() => inputRef.current?.click()}
             >
@@ -401,12 +499,12 @@ function VideoCompressor() {
               <strong>Upload your video</strong>
 
               <span>
-                Click to browse or select a video
-                from your device
+                Click to browse and select a video
+                from your device.
               </span>
 
               <small>
-                MP4, MOV, WebM · Up to 100 MB
+                MP4, MOV, WebM and more · Up to 100 MB
               </small>
             </button>
 
@@ -415,6 +513,7 @@ function VideoCompressor() {
             <div className="vc-content">
 
               <div className="vc-file-heading">
+
                 <div className="vc-file-icon">
                   <Video size={23} />
                 </div>
@@ -425,6 +524,7 @@ function VideoCompressor() {
                 </div>
 
                 <button
+                  type="button"
                   className="vc-reset"
                   onClick={reset}
                   disabled={loading}
@@ -432,30 +532,31 @@ function VideoCompressor() {
                 >
                   <X size={19} />
                 </button>
+
               </div>
 
               <div className="vc-preview">
                 <video
                   src={videoUrl}
                   controls
-                  onLoadedMetadata={(event) => {
-                    durationRef.current =
-                      event.currentTarget.duration
-                  }}
+                  preload="metadata"
                 />
               </div>
 
               <div className="vc-quality">
+
                 <div>
                   <strong>Compression level</strong>
+
                   <p>
-                    Choose speed, quality or smaller file size.
+                    Choose the option that suits your needs.
                   </p>
                 </div>
 
                 <div className="vc-quality-options">
 
                   <button
+                    type="button"
                     className={quality === 'fast' ? 'selected' : ''}
                     onClick={() => setQuality('fast')}
                     disabled={loading}
@@ -465,6 +566,7 @@ function VideoCompressor() {
                   </button>
 
                   <button
+                    type="button"
                     className={quality === 'balanced' ? 'selected' : ''}
                     onClick={() => setQuality('balanced')}
                     disabled={loading}
@@ -473,6 +575,7 @@ function VideoCompressor() {
                   </button>
 
                   <button
+                    type="button"
                     className={quality === 'small' ? 'selected' : ''}
                     onClick={() => setQuality('small')}
                     disabled={loading}
@@ -484,6 +587,7 @@ function VideoCompressor() {
               </div>
 
               <button
+                type="button"
                 className="vc-compress-btn"
                 onClick={handleCompress}
                 disabled={loading}
@@ -494,6 +598,7 @@ function VideoCompressor() {
                       className="vc-spin"
                       size={19}
                     />
+
                     {stage || 'Processing video...'}
                   </>
                 ) : (
@@ -521,7 +626,7 @@ function VideoCompressor() {
                   </div>
 
                   <small>
-                    Keep this tab open while processing.
+                    Keep this tab open while your video is processing.
                   </small>
 
                 </div>
@@ -536,7 +641,7 @@ function VideoCompressor() {
               {message && (
                 <div className="vc-success">
                   <CheckCircle2 size={19} />
-                  {message}
+                  <span>{message}</span>
                 </div>
               )}
 
@@ -548,11 +653,14 @@ function VideoCompressor() {
                   <video
                     src={compressedUrl}
                     controls
+                    preload="metadata"
                   />
 
                   <div className="vc-stats">
+
                     <div>
                       <span>Original size</span>
+
                       <strong>
                         {formatSize(videoFile.size)}
                       </strong>
@@ -560,6 +668,7 @@ function VideoCompressor() {
 
                     <div>
                       <span>Compressed size</span>
+
                       <strong>
                         {formatSize(compressedSize)}
                       </strong>
@@ -567,15 +676,20 @@ function VideoCompressor() {
 
                     <div>
                       <span>Size change</span>
+
                       <strong>
                         {savedPercent > 0
                           ? `${savedPercent}% smaller`
-                          : `${Math.abs(savedPercent)}% larger`}
+                          : savedPercent < 0
+                            ? `${Math.abs(savedPercent)}% larger`
+                            : 'No change'}
                       </strong>
                     </div>
+
                   </div>
 
                   <button
+                    type="button"
                     className="vc-download-btn"
                     onClick={handleDownload}
                   >
@@ -594,9 +708,10 @@ function VideoCompressor() {
             type="file"
             accept="video/*"
             hidden
-            onChange={(event) =>
+            disabled={loading}
+            onChange={(event) => {
               handleFile(event.target.files?.[0])
-            }
+            }}
           />
 
         </section>
@@ -606,17 +721,18 @@ function VideoCompressor() {
 
           <div>
             <strong>Your privacy matters</strong>
+
             <p>
-              Your video is processed in your browser
-              and is not uploaded to our server.
+              Your video is processed in your browser.
+              It is not uploaded to our server.
             </p>
           </div>
         </div>
 
         {!engineReady && (
           <p className="vc-engine-note">
-            The compression engine downloads on first use.
-            An internet connection is required initially.
+            FFmpeg loads the first time you compress a video.
+            An internet connection is required for the initial load.
           </p>
         )}
 

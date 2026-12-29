@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FFmpeg } from '@ffmpeg/ffmpeg'
+
 import {
   ArrowLeft,
   Download,
@@ -14,13 +16,16 @@ import {
   Maximize2,
   RefreshCw,
   FileVideo,
+  Zap,
 } from 'lucide-react'
+
 import './VideoResizer.css'
 
-// Put the matching FFmpeg 0.13.0 ESM core files in public/ffmpeg/.
-// The URLs below are served by your own Vite app; no CDN is used.
-const CORE_BASE = '/ffmpeg'
 const MAX_FILE_SIZE = 200 * 1024 * 1024
+const MAX_DIMENSION = 3840
+
+const CORE_URL = '/ffmpeg/ffmpeg-core.js'
+const WASM_URL = '/ffmpeg/ffmpeg-core.wasm'
 
 const PRESETS = [
   { label: '4K', width: 3840, height: 2160 },
@@ -36,6 +41,12 @@ const FORMATS = [
   { value: 'mov', label: 'MOV', detail: 'Apple / editing format' },
 ]
 
+const QUALITY = {
+  high: { crf: '20', preset: 'ultrafast', audio: '160k' },
+  balanced: { crf: '25', preset: 'ultrafast', audio: '128k' },
+  small: { crf: '30', preset: 'ultrafast', audio: '96k' },
+}
+
 function formatSize(bytes = 0) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -47,157 +58,139 @@ function evenDimension(value) {
   return number % 2 === 0 ? number : number - 1
 }
 
-async function checkLocalAsset(path) {
-  // Use a same-origin absolute URL. FFmpeg 0.13 dynamically imports the ESM
-  // core inside its worker; blob URLs can fail during that import.
-  const assetURL = new URL(path, window.location.href).href
-  const response = await fetch(assetURL, { cache: 'no-store' })
-
-  if (!response.ok) {
-    throw new Error(
-      `FFmpeg file not found: ${assetURL}. Copy the ESM core files into public/ffmpeg/.`
-    )
-  }
-
-  const contentType = response.headers.get('content-type') || ''
-  if (contentType.includes('text/html')) {
-    throw new Error(
-      `The URL ${assetURL} returned HTML instead of an FFmpeg file. Make sure the ESM files are in public/ffmpeg/.`
-    )
-  }
-
-  // Do not read the whole 35 MB WASM file into memory just to test it.
-  // FFmpeg will fetch the same cached URL when it initializes.
-  if (response.body) {
-    try {
-      await response.body.cancel()
-    } catch {
-      // Ignore cancellation errors if the browser already closed the stream.
-    }
-  }
-
-  return assetURL
-}
-
 export default function VideoResizer() {
   const ffmpegRef = useRef(null)
   const enginePromiseRef = useRef(null)
   const inputRef = useRef(null)
   const sourceUrlRef = useRef('')
   const resultUrlRef = useRef('')
+  const jobRef = useRef(0)
 
   const [file, setFile] = useState(null)
   const [sourceUrl, setSourceUrl] = useState('')
   const [resultUrl, setResultUrl] = useState('')
   const [resultSize, setResultSize] = useState(0)
+
   const [sourceWidth, setSourceWidth] = useState(0)
   const [sourceHeight, setSourceHeight] = useState(0)
+
   const [width, setWidth] = useState('1280')
   const [height, setHeight] = useState('720')
   const [keepRatio, setKeepRatio] = useState(true)
+
   const [selectedPreset, setSelectedPreset] = useState('720p')
   const [quality, setQuality] = useState('balanced')
   const [format, setFormat] = useState('mp4')
+
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
+  const [engineLoading, setEngineLoading] = useState(false)
+
   const [progress, setProgress] = useState(0)
   const [stage, setStage] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  useEffect(() => {
-    sourceUrlRef.current = sourceUrl
-  }, [sourceUrl])
-
-  useEffect(() => {
-    resultUrlRef.current = resultUrl
-  }, [resultUrl])
-
+  // Clean up preview URLs when the page is removed.
   useEffect(() => {
     return () => {
-      if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current)
-      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current)
+      jobRef.current += 1
+
+      if (sourceUrlRef.current) {
+        URL.revokeObjectURL(sourceUrlRef.current)
+      }
+
+      if (resultUrlRef.current) {
+        URL.revokeObjectURL(resultUrlRef.current)
+      }
     }
   }, [])
 
+  // Load FFmpeg once and reuse it.
+  const loadEngine = useCallback(async () => {
+    if (ffmpegRef.current) return ffmpegRef.current
+    if (enginePromiseRef.current) return enginePromiseRef.current
+
+    setEngineLoading(true)
+    setStage('Loading video engine...')
+
+    const promise = (async () => {
+      const ffmpeg = new FFmpeg()
+
+      ffmpeg.on('progress', ({ progress: amount }) => {
+        if (Number.isFinite(amount)) {
+          setProgress(
+            Math.min(96, Math.max(1, Math.round(amount * 90)))
+          )
+        }
+      })
+
+      ffmpeg.on('log', ({ message: logMessage }) => {
+        console.log('[Video Resizer]', logMessage)
+      })
+
+      try {
+        const coreURL = new URL(CORE_URL, window.location.href).href
+        const wasmURL = new URL(WASM_URL, window.location.href).href
+
+        await ffmpeg.load({ coreURL, wasmURL })
+
+        ffmpegRef.current = ffmpeg
+        setEngineReady(true)
+
+        return ffmpeg
+      } catch (err) {
+        ffmpeg.terminate()
+
+        throw new Error(
+          `Could not load FFmpeg. Check that ${CORE_URL} and ${WASM_URL} exist in public/ffmpeg/. ${err?.message || ''}`
+        )
+      }
+    })()
+
+    enginePromiseRef.current = promise
+
+    try {
+      return await promise
+    } catch (err) {
+      enginePromiseRef.current = null
+      throw err
+    } finally {
+      setEngineLoading(false)
+    }
+  }, [])
+
+  // Preload the engine when the tool opens.
+  useEffect(() => {
+    let cancelled = false
+
+    loadEngine()
+      .then(() => {
+        if (!cancelled) setStage('Video engine ready')
+      })
+      .catch((err) => {
+        console.warn('FFmpeg preload:', err)
+        if (!cancelled) setStage('Engine will load when needed')
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [loadEngine])
+
   const clearResult = () => {
-    if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current)
-    resultUrlRef.current = ''
+    if (resultUrlRef.current) {
+      URL.revokeObjectURL(resultUrlRef.current)
+      resultUrlRef.current = ''
+    }
+
     setResultUrl('')
     setResultSize(0)
     setMessage('')
   }
 
-  const loadEngine = () => {
-    // Reuse the loaded engine, or the in-progress load, instead of starting
-    // another worker/import when preload and the Resize button overlap.
-    if (ffmpegRef.current?.ffmpeg) return Promise.resolve(ffmpegRef.current.ffmpeg)
-    if (enginePromiseRef.current) return enginePromiseRef.current
-
-    setStage('Loading local video engine...')
-    const loadPromise = (async () => {
-      const ffmpeg = new FFmpeg()
-
-      ffmpeg.on('progress', ({ progress: amount }) => {
-        if (Number.isFinite(amount)) {
-          setProgress(Math.min(99, Math.max(1, Math.round(amount * 100))))
-        }
-      })
-
-      // Vite uses module workers. FFmpeg 0.13 must load the ESM core,
-      // and same-origin URLs should be passed directly (not converted to blob URLs).
-      const coreURL = await checkLocalAsset(`${CORE_BASE}/ffmpeg-core.js`)
-      const wasmURL = await checkLocalAsset(`${CORE_BASE}/ffmpeg-core.wasm`)
-
-      try {
-        await ffmpeg.load({ coreURL, wasmURL })
-      } catch (loadError) {
-        ffmpeg.terminate()
-        console.error('FFmpeg core load failed:', loadError)
-        throw new Error(
-          `FFmpeg could not import its local ESM core. Confirm that public/ffmpeg/ffmpeg-core.js and ffmpeg-core.wasm are the ESM files from @ffmpeg/core@0.13.0. Original error: ${loadError?.message || loadError}`
-        )
-      }
-
-      ffmpegRef.current = { ffmpeg }
-      setEngineReady(true)
-      return ffmpeg
-    })()
-
-    enginePromiseRef.current = loadPromise
-    loadPromise.catch(() => {
-      if (enginePromiseRef.current === loadPromise) enginePromiseRef.current = null
-    })
-    return loadPromise
-  }
-
-  // Preload the local engine as soon as this tool opens. It stays loaded while
-  // this page is mounted, so the first resize click does not pay the startup cost.
-  useEffect(() => {
-    let cancelled = false
-    loadEngine()
-      .then(() => {
-        if (!cancelled) setStage('Video engine ready')
-      })
-      .catch((loadError) => {
-        if (!cancelled) {
-          console.warn('Video engine preload failed; it will retry when Resize is pressed:', loadError)
-          setStage('Video engine will load when you resize')
-        }
-      })
-
-    return () => {
-      cancelled = true
-      if (ffmpegRef.current?.ffmpeg) {
-        ffmpegRef.current.ffmpeg.terminate()
-        ffmpegRef.current = null
-      }
-      enginePromiseRef.current = null
-    }
-  }, [])
-
   const handleFile = (selectedFile) => {
-    if (!selectedFile) return
+    if (!selectedFile || loading) return
 
     setError('')
     setMessage('')
@@ -212,20 +205,32 @@ export default function VideoResizer() {
       return
     }
 
-    if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current)
+    jobRef.current += 1
+
+    if (sourceUrlRef.current) {
+      URL.revokeObjectURL(sourceUrlRef.current)
+    }
+
     clearResult()
 
     const url = URL.createObjectURL(selectedFile)
     sourceUrlRef.current = url
+
     setFile(selectedFile)
     setSourceUrl(url)
+
     setSourceWidth(0)
     setSourceHeight(0)
-    setProgress(0)
-    setStage('')
+
     setWidth('1280')
     setHeight('720')
     setSelectedPreset('720p')
+    setQuality('balanced')
+    setFormat('mp4')
+
+    setProgress(0)
+    setStage('')
+
     if (inputRef.current) inputRef.current.value = ''
   }
 
@@ -240,22 +245,39 @@ export default function VideoResizer() {
     let nextHeight = preset.height
 
     if (keepRatio) {
-      if (ratio >= 1) nextHeight = Math.round(nextWidth / ratio)
-      else nextWidth = Math.round(nextHeight * ratio)
+      if (ratio >= 1) {
+        nextHeight = Math.round(nextWidth / ratio)
+      } else {
+        nextWidth = Math.round(nextHeight * ratio)
+      }
     }
 
     setWidth(String(evenDimension(nextWidth)))
     setHeight(String(evenDimension(nextHeight)))
+
     clearResult()
+    setError('')
   }
 
   const changeWidth = (value) => {
     const nextWidth = value.replace(/[^\d]/g, '')
+
     setWidth(nextWidth)
     setSelectedPreset('custom')
 
-    if (keepRatio && sourceWidth && sourceHeight && Number(nextWidth) > 0) {
-      setHeight(String(evenDimension(Number(nextWidth) / (sourceWidth / sourceHeight))))
+    if (
+      keepRatio &&
+      sourceWidth &&
+      sourceHeight &&
+      Number(nextWidth) > 0
+    ) {
+      setHeight(
+        String(
+          evenDimension(
+            Number(nextWidth) / (sourceWidth / sourceHeight)
+          )
+        )
+      )
     }
 
     clearResult()
@@ -263,11 +285,23 @@ export default function VideoResizer() {
 
   const changeHeight = (value) => {
     const nextHeight = value.replace(/[^\d]/g, '')
+
     setHeight(nextHeight)
     setSelectedPreset('custom')
 
-    if (keepRatio && sourceWidth && sourceHeight && Number(nextHeight) > 0) {
-      setWidth(String(evenDimension(Number(nextHeight) * (sourceWidth / sourceHeight))))
+    if (
+      keepRatio &&
+      sourceWidth &&
+      sourceHeight &&
+      Number(nextHeight) > 0
+    ) {
+      setWidth(
+        String(
+          evenDimension(
+            Number(nextHeight) * (sourceWidth / sourceHeight)
+          )
+        )
+      )
     }
 
     clearResult()
@@ -284,10 +318,20 @@ export default function VideoResizer() {
       return
     }
 
-    if (outputWidth > 3840 || outputHeight > 3840) {
-      setError('Please keep width and height at 3840 pixels or below.')
+    if (
+      outputWidth > MAX_DIMENSION ||
+      outputHeight > MAX_DIMENSION
+    ) {
+      setError('Width and height must be 3840 pixels or below.')
       return
     }
+
+    if (outputWidth < 2 || outputHeight < 2) {
+      setError('Width and height must be at least 2 pixels.')
+      return
+    }
+
+    const currentJob = ++jobRef.current
 
     setLoading(true)
     setError('')
@@ -295,97 +339,146 @@ export default function VideoResizer() {
     setProgress(0)
 
     let ffmpeg
-    const inputName = `input-${Date.now()}`
-    const outputName = `resized-output.${format}`
+    let outputCreated = false
+
+    const inputName = `easytools-input-${currentJob}`
+    const outputName = `easytools-output-${currentJob}.${format}`
 
     try {
+      // Reuse the preloaded FFmpeg engine.
       ffmpeg = await loadEngine()
-      setStage('Preparing video...')
-      await ffmpeg.writeFile(inputName, new Uint8Array(await file.arrayBuffer()))
 
-      const crf = quality === 'high' ? '20' : quality === 'small' ? '30' : '25'
-      const commonVideoFilter =
-        `scale=${outputWidth}:${outputHeight}:force_original_aspect_ratio=decrease,` +
+      if (currentJob !== jobRef.current) return
+
+      setStage('Preparing video...')
+      setProgress(3)
+
+      const inputData = new Uint8Array(await file.arrayBuffer())
+
+      if (currentJob !== jobRef.current) return
+
+      setStage('Loading video...')
+      // FFmpeg may transfer this buffer to its worker.
+      // Do not access inputData after writeFile(), because its buffer may be detached.
+      await ffmpeg.writeFile(inputName, inputData)
+
+      const selectedQuality = QUALITY[quality]
+
+      const scaleFilter =
+        `scale=${outputWidth}:${outputHeight}:force_original_aspect_ratio=decrease:flags=fast_bilinear,` +
         `pad=${outputWidth}:${outputHeight}:(ow-iw)/2:(oh-ih)/2`
 
       let codecArgs
 
       if (format === 'webm') {
-        // These encoders must be present in the locally supplied FFmpeg build.
         codecArgs = [
           '-c:v', 'libvpx-vp9',
           '-crf', quality === 'high' ? '28' : quality === 'small' ? '42' : '35',
           '-b:v', '0',
           '-deadline', 'realtime',
           '-cpu-used', '8',
+          '-threads', '1',
           '-c:a', 'libopus',
           '-b:a', '96k',
         ]
       } else {
         codecArgs = [
           '-c:v', 'libx264',
-          '-preset', quality === 'high' ? 'ultrafast' : 'veryfast',
-          '-crf', crf,
+          '-preset', selectedQuality.preset,
+          '-crf', selectedQuality.crf,
           '-pix_fmt', 'yuv420p',
-          '-threads', '0',
+          '-threads', '1',
           '-c:a', 'aac',
-          '-b:a', '128k',
+          '-b:a', selectedQuality.audio,
         ]
       }
 
-      setStage(`Resizing and converting to ${format.toUpperCase()}...`)
-      setProgress(1)
+      setStage(`Resizing to ${outputWidth} × ${outputHeight}...`)
+      setProgress(5)
 
       await ffmpeg.exec([
         '-i', inputName,
         '-map', '0:v:0',
         '-map', '0:a?',
-        '-vf', commonVideoFilter,
+        '-vf', scaleFilter,
         ...codecArgs,
-        ...(format === 'mp4' || format === 'mov' ? ['-movflags', '+faststart'] : []),
+        ...(format === 'mp4' || format === 'mov'
+          ? ['-movflags', '+faststart']
+          : []),
         '-y',
         outputName,
       ])
 
-      setStage('Preparing download...')
-      setProgress(99)
+      outputCreated = true
+
+      if (currentJob !== jobRef.current) return
+
+      setStage('Preparing your download...')
+      setProgress(98)
 
       const data = await ffmpeg.readFile(outputName)
-      const mimeType = format === 'webm' ? 'video/webm' : format === 'mov' ? 'video/quicktime' : 'video/mp4'
+
+      if (currentJob !== jobRef.current) return
+
+      const mimeType =
+        format === 'webm'
+          ? 'video/webm'
+          : format === 'mov'
+            ? 'video/quicktime'
+            : 'video/mp4'
+
       const blob = new Blob([data], { type: mimeType })
       const url = URL.createObjectURL(blob)
 
       clearResult()
+
       resultUrlRef.current = url
+
       setResultUrl(url)
       setResultSize(blob.size)
       setProgress(100)
       setStage('')
-      setMessage(`Video resized and exported as ${format.toUpperCase()}.`)
+
+      setMessage(
+        `Your video has been resized and exported as ${format.toUpperCase()}.`
+      )
+
     } catch (err) {
       console.error('Video resizer error:', err)
 
-      const detail = err?.message || String(err)
-      if (detail.includes('Unknown encoder') || detail.includes('Encoder')) {
-        setError(
-          `Your local FFmpeg build does not include the encoder required for ${format.toUpperCase()}. Try MP4 first, or use an FFmpeg build that includes the selected format's encoder.`
-        )
-      } else if (detail.toLowerCase().includes('ffmpeg file not found') ||
-                 detail.toLowerCase().includes('returned html')) {
-        setError(
-          `${detail} Confirm that public/ffmpeg/ contains ffmpeg-core.js and ffmpeg-core.wasm, then restart the Vite server.`
-        )
-      } else {
-        setError(detail || 'Resizing failed. Try a smaller video or lower resolution.')
+      if (currentJob === jobRef.current) {
+        const detail = err?.message || String(err)
+
+        if (
+          detail.includes('Unknown encoder') ||
+          detail.includes('Encoder')
+        ) {
+          setError(
+            `Your FFmpeg build does not include the encoder required for ${format.toUpperCase()}. Try MP4 first.`
+          )
+        } else {
+          setError(detail)
+        }
+
+        setStage('')
       }
 
-      setStage('')
     } finally {
       if (ffmpeg) {
-        try { await ffmpeg.deleteFile(inputName) } catch {}
-        try { await ffmpeg.deleteFile(outputName) } catch {}
+        try {
+          await ffmpeg.deleteFile(inputName)
+        } catch {}
+
+        if (outputCreated) {
+          try {
+            await ffmpeg.deleteFile(outputName)
+          } catch {}
+        }
       }
-      setLoading(false)
+
+      if (currentJob === jobRef.current) {
+        setLoading(false)
+      }
     }
   }
 
@@ -393,9 +486,11 @@ export default function VideoResizer() {
     if (!resultUrl || !file) return
 
     const baseName = file.name.replace(/\.[^/.]+$/, '')
+
     const link = document.createElement('a')
     link.href = resultUrl
     link.download = `${baseName}-${evenDimension(width)}x${evenDimension(height)}.${format}`
+
     document.body.appendChild(link)
     link.click()
     link.remove()
@@ -404,18 +499,27 @@ export default function VideoResizer() {
   const reset = () => {
     if (loading) return
 
-    if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current)
-    sourceUrlRef.current = ''
+    jobRef.current += 1
+
+    if (sourceUrlRef.current) {
+      URL.revokeObjectURL(sourceUrlRef.current)
+      sourceUrlRef.current = ''
+    }
+
     clearResult()
 
     setFile(null)
     setSourceUrl('')
+
     setSourceWidth(0)
     setSourceHeight(0)
+
     setWidth('1280')
     setHeight('720')
     setSelectedPreset('720p')
+    setQuality('balanced')
     setFormat('mp4')
+
     setProgress(0)
     setStage('')
     setError('')
@@ -430,38 +534,81 @@ export default function VideoResizer() {
 
   return (
     <div className="video-resizer-page">
+
       <header className="vr-header">
         <a href="/" className="vr-brand">
-          <span className="vr-brand-icon"><Video size={21} /></span>
+          <span className="vr-brand-icon">
+            <Video size={21} />
+          </span>
           EasyTools
         </a>
-        <a href="/" className="vr-back"><ArrowLeft size={17} /> Back to tools</a>
+
+        <a href="/" className="vr-back">
+          <ArrowLeft size={17} />
+          Back to tools
+        </a>
       </header>
 
       <main className="vr-main">
+
         <div className="vr-heading">
           <span className="vr-eyebrow">VIDEO TOOLS</span>
-          <h1>Video <span>Resizer.</span></h1>
-          <p>Resize your video and choose its output format. Processing happens locally in your browser.</p>
+
+          <h1>
+            Video <span>Resizer.</span>
+          </h1>
+
+          <p>
+            Resize videos, customize dimensions and export
+            in your preferred format.
+          </p>
         </div>
 
         <section className="vr-workspace">
+
           {!file ? (
-            <button className="vr-upload" onClick={() => inputRef.current?.click()}>
-              <span className="vr-upload-icon"><Upload size={29} /></span>
+
+            <button
+              type="button"
+              className="vr-upload"
+              onClick={() => inputRef.current?.click()}
+            >
+              <span className="vr-upload-icon">
+                <Upload size={29} />
+              </span>
+
               <strong>Upload your video</strong>
-              <span>Click to browse and choose a video from your device</span>
-              <small>MP4, MOV, WebM · Maximum 200 MB</small>
+
+              <span>
+                Click to browse and choose a video from your device
+              </span>
+
+              <small>
+                MP4, MOV, WebM · Maximum 200 MB
+              </small>
             </button>
+
           ) : (
+
             <div className="vr-content">
+
               <div className="vr-file-heading">
-                <div className="vr-file-icon"><Video size={23} /></div>
+                <div className="vr-file-icon">
+                  <Video size={23} />
+                </div>
+
                 <div className="vr-file-details">
                   <strong>{file.name}</strong>
                   <span>{formatSize(file.size)}</span>
                 </div>
-                <button className="vr-reset" onClick={reset} disabled={loading} aria-label="Remove video">
+
+                <button
+                  type="button"
+                  className="vr-reset"
+                  onClick={reset}
+                  disabled={loading}
+                  aria-label="Remove video"
+                >
                   <X size={19} />
                 </button>
               </div>
@@ -470,26 +617,35 @@ export default function VideoResizer() {
                 <video
                   src={sourceUrl}
                   controls
+                  preload="metadata"
                   onLoadedMetadata={(event) => {
                     const video = event.currentTarget
-                    setSourceWidth(video.videoWidth)
-                    setSourceHeight(video.videoHeight)
+                    const originalWidth = video.videoWidth
+                    const originalHeight = video.videoHeight
 
-                    if (video.videoWidth && video.videoHeight) {
-                      const initialWidth = Math.min(1280, video.videoWidth)
+                    setSourceWidth(originalWidth)
+                    setSourceHeight(originalHeight)
+
+                    if (originalWidth && originalHeight) {
+                      const initialWidth = Math.min(1280, originalWidth)
+                      const initialHeight =
+                        initialWidth * originalHeight / originalWidth
+
                       setWidth(String(evenDimension(initialWidth)))
-                      setHeight(String(evenDimension(initialWidth * video.videoHeight / video.videoWidth)))
+                      setHeight(String(evenDimension(initialHeight)))
                     }
                   }}
                 />
+
                 {sourceWidth > 0 && (
                   <span className="vr-source-dimensions">
-                    Original: {sourceWidth} × {sourceHeight}
+                    Original resolution: {sourceWidth} × {sourceHeight}
                   </span>
                 )}
               </div>
 
               <div className="vr-settings">
+
                 <div className="vr-section-title">
                   <div>
                     <h2>Choose resolution</h2>
@@ -500,26 +656,38 @@ export default function VideoResizer() {
                 <div className="vr-presets">
                   {PRESETS.map((preset) => (
                     <button
+                      type="button"
                       key={preset.label}
-                      className={selectedPreset === preset.label ? 'selected' : ''}
+                      className={
+                        selectedPreset === preset.label ? 'selected' : ''
+                      }
                       onClick={() => applyPreset(preset)}
                       disabled={loading}
                     >
                       <strong>{preset.label}</strong>
-                      <span>{preset.width} × {preset.height}</span>
+                      <span>
+                        {preset.width} × {preset.height}
+                      </span>
                     </button>
                   ))}
                 </div>
 
                 <div className="vr-custom-heading">
                   <h2>Custom dimensions</h2>
+
                   <button
+                    type="button"
                     className={`vr-ratio-toggle ${keepRatio ? 'active' : ''}`}
                     onClick={() => setKeepRatio((value) => !value)}
                     disabled={loading}
                   >
-                    {keepRatio ? <Lock size={15} /> : <Unlock size={15} />}
-                    {keepRatio ? 'Aspect ratio locked' : 'Aspect ratio unlocked'}
+                    {keepRatio
+                      ? <Lock size={15} />
+                      : <Unlock size={15} />}
+
+                    {keepRatio
+                      ? 'Aspect ratio locked'
+                      : 'Aspect ratio unlocked'}
                   </button>
                 </div>
 
@@ -535,7 +703,9 @@ export default function VideoResizer() {
                       disabled={loading}
                     />
                   </label>
+
                   <span className="vr-dimension-x">×</span>
+
                   <label>
                     Height (px)
                     <input
@@ -548,14 +718,20 @@ export default function VideoResizer() {
                     />
                   </label>
                 </div>
-                <p className="vr-hint">Dimensions are adjusted to even numbers for MP4 and MOV compatibility.</p>
+
+                <p className="vr-hint">
+                  Dimensions are adjusted to even numbers for video compatibility.
+                </p>
 
                 <div className="vr-format-section">
                   <h2>Output video format</h2>
+
                   <p>Choose the file type you want to download.</p>
+
                   <div className="vr-format-options">
                     {FORMATS.map((item) => (
                       <button
+                        type="button"
                         key={item.value}
                         className={format === item.value ? 'selected' : ''}
                         onClick={() => {
@@ -570,21 +746,53 @@ export default function VideoResizer() {
                       </button>
                     ))}
                   </div>
+
                   {format === 'webm' && (
-                    <p className="vr-hint">WebM needs VP9 and Opus encoders in your local FFmpeg build. If they are unavailable, choose MP4 or MOV.</p>
+                    <p className="vr-hint">
+                      WebM requires VP9 and Opus encoders in your FFmpeg build.
+                      If unavailable, select MP4.
+                    </p>
                   )}
                 </div>
 
                 <div className="vr-quality">
                   <h2>Output quality</h2>
+
                   <div className="vr-quality-options">
-                    <button className={quality === 'high' ? 'selected' : ''} onClick={() => setQuality('high')} disabled={loading}>
+                    <button
+                      type="button"
+                      className={quality === 'high' ? 'selected' : ''}
+                      onClick={() => {
+                        setQuality('high')
+                        clearResult()
+                      }}
+                      disabled={loading}
+                    >
                       Better quality
                     </button>
-                    <button className={quality === 'balanced' ? 'selected' : ''} onClick={() => setQuality('balanced')} disabled={loading}>
+
+                    <button
+                      type="button"
+                      className={quality === 'balanced' ? 'selected' : ''}
+                      onClick={() => {
+                        setQuality('balanced')
+                        clearResult()
+                      }}
+                      disabled={loading}
+                    >
+                      <Zap size={14} />
                       Balanced
                     </button>
-                    <button className={quality === 'small' ? 'selected' : ''} onClick={() => setQuality('small')} disabled={loading}>
+
+                    <button
+                      type="button"
+                      className={quality === 'small' ? 'selected' : ''}
+                      onClick={() => {
+                        setQuality('small')
+                        clearResult()
+                      }}
+                      disabled={loading}
+                    >
                       Smaller file
                     </button>
                   </div>
@@ -592,10 +800,20 @@ export default function VideoResizer() {
 
                 <div className="vr-output-summary">
                   <Maximize2 size={17} />
-                  Output: <strong>{evenDimension(width)} × {evenDimension(height)} {format.toUpperCase()}</strong>
+
+                  Output:
+
+                  <strong>
+                    {evenDimension(width)} × {evenDimension(height)} {format.toUpperCase()}
+                  </strong>
                 </div>
 
-                <button className="vr-resize-btn" onClick={handleResize} disabled={loading}>
+                <button
+                  type="button"
+                  className="vr-resize-btn"
+                  onClick={handleResize}
+                  disabled={loading || engineLoading}
+                >
                   {loading ? (
                     <>
                       <LoaderCircle className="vr-spin" size={19} />
@@ -611,29 +829,78 @@ export default function VideoResizer() {
 
                 {loading && (
                   <div className="vr-progress">
-                    <div className="vr-progress-heading"><span>{stage}</span><strong>{progress}%</strong></div>
-                    <div className="vr-progress-track"><div style={{ width: `${progress}%` }} /></div>
-                    <small>Keep this tab open while processing.</small>
+                    <div className="vr-progress-heading">
+                      <span>{stage}</span>
+                      <strong>{progress}%</strong>
+                    </div>
+
+                    <div className="vr-progress-track">
+                      <div style={{ width: `${progress}%` }} />
+                    </div>
+
+                    <small>
+                      Keep this tab open while processing.
+                    </small>
                   </div>
                 )}
 
-                {error && <div className="vr-error">{error}</div>}
-                {message && <div className="vr-success"><CheckCircle2 size={19} />{message}</div>}
+                {error && (
+                  <div className="vr-error">
+                    {error}
+                  </div>
+                )}
+
+                {message && (
+                  <div className="vr-success">
+                    <CheckCircle2 size={19} />
+                    {message}
+                  </div>
+                )}
 
                 {resultUrl && (
                   <div className="vr-result">
                     <h2>Processed video</h2>
-                    <video src={resultUrl} controls />
+
+                    <video
+                      src={resultUrl}
+                      controls
+                      preload="metadata"
+                    />
+
                     <div className="vr-result-stats">
-                      <div><span>Original</span><strong>{formatSize(file.size)}</strong></div>
-                      <div><span>Output</span><strong>{formatSize(resultSize)}</strong></div>
-                      <div><span>Size change</span><strong>{reduction >= 0 ? `${reduction}% smaller` : `${Math.abs(reduction)}% larger`}</strong></div>
+                      <div>
+                        <span>Original</span>
+                        <strong>{formatSize(file.size)}</strong>
+                      </div>
+
+                      <div>
+                        <span>Output</span>
+                        <strong>{formatSize(resultSize)}</strong>
+                      </div>
+
+                      <div>
+                        <span>Size change</span>
+                        <strong>
+                          {reduction > 0
+                            ? `${reduction}% smaller`
+                            : reduction < 0
+                              ? `${Math.abs(reduction)}% larger`
+                              : 'No change'}
+                        </strong>
+                      </div>
                     </div>
-                    <button className="vr-download-btn" onClick={downloadResult}>
-                      <Download size={18} /> Download {format.toUpperCase()} video
+
+                    <button
+                      type="button"
+                      className="vr-download-btn"
+                      onClick={downloadResult}
+                    >
+                      <Download size={18} />
+                      Download {format.toUpperCase()} video
                     </button>
                   </div>
                 )}
+
               </div>
             </div>
           )}
@@ -643,18 +910,35 @@ export default function VideoResizer() {
             type="file"
             accept="video/*"
             hidden
+            disabled={loading}
             onChange={(event) => handleFile(event.target.files?.[0])}
           />
+
         </section>
 
         <div className="vr-privacy">
           <ShieldCheck size={19} />
+
           <div>
             <strong>Your privacy matters</strong>
-            <p>Your video is processed locally in your browser. No video is uploaded to a server. For offline use, place the matching FFmpeg 0.13.0 engine files in public/ffmpeg/ and ensure your PWA caches them.</p>
+            <p>
+              Your video is processed locally in your browser.
+              Your video is not uploaded to our server.
+            </p>
           </div>
         </div>
-        <p className="vr-footnote">Large videos and high resolutions may take longer and use significant device memory. MP4 and MOV use H.264/AAC; WebM requires VP9/Opus support in the supplied FFmpeg build.</p>
+
+        <p className="vr-footnote">
+          Large videos and high resolutions may take longer and use more device memory.
+          FFmpeg loads locally and is reused while this tool is open.
+        </p>
+
+        {!engineReady && (
+          <p className="vr-engine-status">
+            {stage || 'Preparing the video engine...'}
+          </p>
+        )}
+
       </main>
     </div>
   )

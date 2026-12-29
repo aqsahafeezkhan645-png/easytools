@@ -1,4 +1,9 @@
-/* EasyTools category card feature layout */
+
+/* =========================================
+   EASYTOOLS — PREMIUM CATEGORY CARDS
+   Cream & Chocolate Theme
+========================================= */
+
 .category-grid {
   align-items: stretch;
   gap: 20px;
@@ -14,25 +19,48 @@
   align-items: stretch;
   text-align: left;
   overflow: hidden;
+
+  border: 1px solid #eadfd3;
+  border-radius: 18px;
+  background: #fffdf9;
+  box-shadow: 0 7px 24px rgba(75, 40, 26, .045);
+
+  transition:
+    transform .25s ease,
+    border-color .25s ease,
+    box-shadow .25s ease;
+}
+
+.category-card:hover {
+  transform: translateY(-4px);
+  border-color: #cdb6a3;
+  box-shadow: 0 14px 32px rgba(75, 40, 26, .09);
 }
 
 .category-card h3 {
   margin-top: 18px;
   margin-bottom: 7px;
+  color: #4b281a;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.5px;
 }
 
 .category-card > p {
   margin-bottom: 17px;
   max-width: 34ch;
+  color: #8c796b;
+  font-size: 13px;
+  line-height: 1.65;
 }
 
 .category-feature-label {
   display: block;
   margin: 0 0 9px;
-  color: #928b80;
+  color: #98745d;
   font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.11em;
+  font-weight: 750;
+  letter-spacing: .11em;
   line-height: 1.3;
   text-transform: uppercase;
 }
@@ -56,20 +84,36 @@
   max-width: 100%;
   margin: 0 !important;
   padding: 7px 10px;
-  border: 1px solid #e9e5dc;
+
+  border: 1px solid #e9ddd1;
   border-radius: 999px;
-  background: #f7f5f0;
-  color: #625e56;
+  background: #f8f2eb;
+  color: #704b36;
+
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 550;
   line-height: 1.25;
   white-space: normal;
+
+  transition:
+    background .2s ease,
+    border-color .2s ease,
+    color .2s ease;
+}
+
+.category-card:hover .category-features li {
+  border-color: #e0cbbb;
+  background: #f5eae0;
+  color: #4b281a;
 }
 
 .category-count {
   display: block;
   margin-top: auto;
   padding-top: 2px;
+  color: #98745d;
+  font-size: 11px;
+  font-weight: 650;
 }
 
 @media (max-width: 900px) {
@@ -88,10 +132,30 @@
     min-height: 0;
     height: auto;
     padding: 20px;
+    border-radius: 15px;
+  }
+
+  .category-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .category-card h3 {
+    font-size: 18px;
   }
 
   .category-features li {
     font-size: 10px;
     padding: 6px 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .category-card,
+  .category-features li {
+    transition: none;
+  }
+
+  .category-card:hover {
+    transform: none;
   }
 }
