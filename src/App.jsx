@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Search, Image, Images, Video, FileText, Calculator, QrCode,
+  Search, Image, Images, Video, Clapperboard, FileText, Calculator, QrCode,
   BriefcaseBusiness, Sparkles, ArrowUpRight, Menu, X,
   ShieldCheck, Zap, Globe2, LockKeyhole, Scan, FileImage,
   Type, Percent, CalendarDays, KeyRound, Heart, Command,
@@ -32,14 +32,14 @@ const categories = [
   {
     name: 'Image Tools',
     description: 'Compress, resize and convert images',
-    icon: Image,
+    icon: Images,
     count: '2 tools',
     features: ['Image Compressor', 'Image Resizer'],
   },
   {
     name: 'Video Tools',
     description: 'Compress, resize and convert videos',
-    icon: Video,
+    icon: Clapperboard,
     count: '2 tools',
     features: ['Video Compressor', 'Video Resizer'],
   },
@@ -66,10 +66,10 @@ const categories = [
   },
   {
     name: 'Career Tools',
-    description: 'Helpful tools for your career',
+    description: 'Create your CV and improve your writing',
     icon: BriefcaseBusiness,
     count: '2 tools',
-    features: ['Word Counter', 'CV Maker'],
+    features: ['CV Maker', 'Word Counter'],
   },
 ]
 
@@ -232,6 +232,7 @@ const tools = [
 function App() {
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState('All Tools')
+  const [expandedCategory, setExpandedCategory] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [darkMode, setDarkMode] = useState(false)
   const [activeTool, setActiveTool] = useState(null)
@@ -309,7 +310,6 @@ function App() {
 
   const trendingNames = ['Image Compressor', 'Video Compressor', 'Images to PDF', 'CV Maker']
   const trendingTools = trendingNames.map((name) => tools.find((tool) => tool.name === name)).filter(Boolean)
-  const quickCategoryIcons = [FileText, Image, Video, Calculator, QrCode, BriefcaseBusiness]
 
   return (
     <div className={`app-shell ${darkMode ? 'dark-theme' : ''}`}>
@@ -346,20 +346,70 @@ function App() {
       </header>
 
       <main>
-        <section className="category-shortcuts" id="categories" aria-label="Browse categories">
-          {categories.map((category, index) => {
-            const Icon = quickCategoryIcons[index]
-            return (
-              <button
-                key={category.name}
-                className={`shortcut-card shortcut-${index + 1}`}
-                onClick={() => chooseCategory(category.name)}
-              >
-                <Icon size={29} strokeWidth={1.8} />
-                <strong>{category.name}</strong>
-              </button>
-            )
-          })}
+        <section className="category-section" id="categories" aria-labelledby="categories-title">
+          <div className="category-section-heading">
+            <div>
+              <span className="section-kicker">BROWSE BY CATEGORY</span>
+              <h2 id="categories-title">What do you want to do today?</h2>
+            </div>
+            <span className="category-total">6 tool categories ✦</span>
+          </div>
+
+          <div className="category-grid">
+            {categories.map((category, index) => {
+              const Icon = category.icon
+              const isExpanded = expandedCategory === category.name
+
+              return (
+                <div
+                  key={category.name}
+                  className={`category-card category-card-${index + 1} ${isExpanded ? 'category-expanded' : ''}`}
+                  role="group"
+                  aria-label={category.name}
+                  onMouseEnter={() => setExpandedCategory(category.name)}
+                  onMouseLeave={() => setExpandedCategory((current) => current === category.name ? null : current)}
+                >
+                  <button
+                    type="button"
+                    className="category-main-trigger"
+                    aria-expanded={isExpanded}
+                    aria-label={`${isExpanded ? 'Hide' : 'Show'} ${category.name} tools`}
+                    onClick={() => setExpandedCategory((current) => current === category.name ? null : category.name)}
+                  >
+                    <span className="category-icon-wrap">
+                      <Icon size={22} strokeWidth={2} />
+                    </span>
+                    <h3>{category.name}</h3>
+                    <p>{category.description}</p>
+                    <span className="category-count">{category.count}</span>
+                  </button>
+
+                  <div className="category-tools-popout" aria-hidden={!isExpanded}>
+                    <span className="category-feature-label">Choose a tool</span>
+                    <div className="category-tool-options">
+                      {category.features.map((feature) => {
+                        const matchingTool = tools.find((tool) => tool.name === feature)
+                        const FeatureIcon = matchingTool?.icon || Sparkles
+                        return (
+                          <button
+                            type="button"
+                            key={feature}
+                            className="category-tool-option"
+                            tabIndex={isExpanded ? 0 : -1}
+                            onClick={() => matchingTool && openTool(matchingTool)}
+                          >
+                            <span className="category-tool-option-icon"><FeatureIcon size={15} strokeWidth={2} /></span>
+                            <span>{feature}</span>
+                            <ArrowUpRight size={13} className="category-tool-arrow" />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         </section>
 
         <section className="hero-section" id="home">
