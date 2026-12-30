@@ -359,52 +359,51 @@ function App() {
             {categories.map((category, index) => {
               const Icon = category.icon
               const isExpanded = expandedCategory === category.name
-
+              const categoryTools = category.features
+                .map((feature) => tools.find((tool) => tool.name === feature))
+                .filter(Boolean)
               return (
                 <div
                   key={category.name}
-                  className={`category-card category-card-${index + 1} ${isExpanded ? 'category-expanded' : ''}`}
-                  role="group"
-                  aria-label={category.name}
-                  onMouseEnter={() => setExpandedCategory(category.name)}
-                  onMouseLeave={() => setExpandedCategory((current) => current === category.name ? null : current)}
+                  className={`category-item ${isExpanded ? 'category-item-expanded' : ''}`}
+                  onMouseEnter={() => {
+                    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) setExpandedCategory(category.name)
+                  }}
+                  onMouseLeave={() => {
+                    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) setExpandedCategory(null)
+                  }}
                 >
                   <button
                     type="button"
-                    className="category-main-trigger"
-                    aria-expanded={isExpanded}
-                    aria-label={`${isExpanded ? 'Hide' : 'Show'} ${category.name} tools`}
+                    className={`category-card category-card-${index + 1}`}
                     onClick={() => setExpandedCategory((current) => current === category.name ? null : category.name)}
+                    aria-label={`${isExpanded ? 'Close' : 'Open'} ${category.name} tools`}
+                    aria-expanded={isExpanded}
+                    aria-controls={`category-tools-${index}`}
                   >
-                    <span className="category-icon-wrap">
-                      <Icon size={22} strokeWidth={2} />
-                    </span>
+                    <span className="category-icon-wrap"><Icon size={18} strokeWidth={1.9} /></span>
                     <h3>{category.name}</h3>
                     <p>{category.description}</p>
                     <span className="category-count">{category.count}</span>
+                    <span className={`category-expand-indicator ${isExpanded ? 'is-open' : ''}`} aria-hidden="true">⌄</span>
                   </button>
-
-                  <div className="category-tools-popout" aria-hidden={!isExpanded}>
-                    <span className="category-feature-label">Choose a tool</span>
-                    <div className="category-tool-options">
-                      {category.features.map((feature) => {
-                        const matchingTool = tools.find((tool) => tool.name === feature)
-                        const FeatureIcon = matchingTool?.icon || Sparkles
-                        return (
-                          <button
-                            type="button"
-                            key={feature}
-                            className="category-tool-option"
-                            tabIndex={isExpanded ? 0 : -1}
-                            onClick={() => matchingTool && openTool(matchingTool)}
-                          >
-                            <span className="category-tool-option-icon"><FeatureIcon size={15} strokeWidth={2} /></span>
-                            <span>{feature}</span>
-                            <ArrowUpRight size={13} className="category-tool-arrow" />
-                          </button>
-                        )
-                      })}
-                    </div>
+                  <div id={`category-tools-${index}`} className={`category-tools-panel ${isExpanded ? 'is-open' : ''}`} aria-hidden={!isExpanded}>
+                    {categoryTools.map((tool) => {
+                      const ToolIcon = tool.icon
+                      return (
+                        <button
+                          type="button"
+                          key={tool.id}
+                          className="category-tool-link"
+                          tabIndex={isExpanded ? 0 : -1}
+                          onClick={() => openTool(tool)}
+                        >
+                          <span className="category-tool-icon"><ToolIcon size={17} /></span>
+                          <span>{tool.name}</span>
+                          <ArrowUpRight size={16} className="category-tool-arrow" />
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
               )
